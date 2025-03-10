@@ -88,6 +88,7 @@ void CreateParametersAutodiff(Parameters* parameters,IoModel* iomodel){
 		parameters->AddObject(iomodel->CopyConstantObject("md.autodiff.outputTapeMemory",AutodiffOutputTapeMemoryEnum));
 		parameters->AddObject(iomodel->CopyConstantObject("md.autodiff.outputTime",AutodiffOutputTimeEnum));
 		parameters->AddObject(iomodel->CopyConstantObject("md.autodiff.enablePreaccumulation",AutodiffEnablePreaccumulationEnum));
+		parameters->AddObject(iomodel->CopyConstantObject("md.autodiff.enableReverseAccumulation",AutodiffEnableReverseAccumulationEnum));
 
 		#else
 		_error_("not supported yet");

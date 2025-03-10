@@ -6,7 +6,7 @@
 
 class ElementInput: public Input{
 
-	protected:
+	public:
 		int         numberofelements_local;
 		int         numberofvertices_local;
 		int         interpolation;

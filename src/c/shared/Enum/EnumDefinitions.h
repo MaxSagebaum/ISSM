@@ -46,6 +46,7 @@ enum definitions{
 	AutodiffDependentObjectsEnum,
 	AutodiffDriverEnum,
 	AutodiffEnablePreaccumulationEnum,
+	AutodiffEnableReverseAccumulationEnum,
 	AutodiffFosForwardIndexEnum,
 	AutodiffFosReverseIndexEnum,
 	AutodiffFovForwardIndicesEnum,

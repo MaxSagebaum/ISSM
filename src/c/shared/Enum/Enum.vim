@@ -52,6 +52,7 @@ syn keyword cConstant AutodiffCbufsizeEnum
 syn keyword cConstant AutodiffDependentObjectsEnum
 syn keyword cConstant AutodiffDriverEnum
 syn keyword cConstant AutodiffEnablePreaccumulationEnum
+syn keyword cConstant AutodiffEnableReverseAccumulationEnum
 syn keyword cConstant AutodiffFosForwardIndexEnum
 syn keyword cConstant AutodiffFosReverseIndexEnum
 syn keyword cConstant AutodiffFovForwardIndicesEnum

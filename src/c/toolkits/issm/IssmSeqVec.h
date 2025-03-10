@@ -79,6 +79,10 @@ class IssmSeqVec: public IssmAbsVec<doubletype>{
 		}
 		/*}}}*/
 
+		doubletype* GetLocalArray() {
+			return vector;
+		}
+
 		/*IssmSeqVec specific routines*/
 		void Echo(void){/*{{{*/
 

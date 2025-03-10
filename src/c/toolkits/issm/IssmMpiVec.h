@@ -140,6 +140,10 @@ class IssmMpiVec:public IssmAbsVec<doubletype>{
 		}
 		/*}}}*/
 
+		doubletype* GetLocalArray() {
+			return vector;
+		}
+
 		/*IssmMpiVec specific routines*/
 		void Echo(void){/*{{{*/
 

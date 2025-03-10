@@ -45,6 +45,7 @@ syn keyword juliaConstC AutodiffCbufsizeEnum
 syn keyword juliaConstC AutodiffDependentObjectsEnum
 syn keyword juliaConstC AutodiffDriverEnum
 syn keyword juliaConstC AutodiffEnablePreaccumulationEnum
+syn keyword juliaConstC AutodiffEnableReverseAccumulationEnum
 syn keyword juliaConstC AutodiffFosForwardIndexEnum
 syn keyword juliaConstC AutodiffFosReverseIndexEnum
 syn keyword juliaConstC AutodiffFovForwardIndicesEnum

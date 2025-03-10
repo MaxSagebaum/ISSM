@@ -127,6 +127,18 @@ class Vector{
 		}
 		/*}}}*/
 
+		doubletype* GetLocalArray() {
+			if(type==PetscVecType){
+#ifdef _HAVE_PETSC_
+				std::cerr << "GetLocaArray not implemented for petsc." << std::endl;
+				return nullptr;
+#endif
+			}
+			else {
+				return ivector->GetLocalArray();
+			}
+		}
+
 		/*Vector specific routines*/
 		void Echo(void){_assert_(this);/*{{{*/
 

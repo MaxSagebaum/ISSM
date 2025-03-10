@@ -29,6 +29,7 @@ class IssmAbsVec{
 		virtual ~IssmAbsVec(){};
 
 		/*IssmAbsVec specific routines*/
+		virtual doubletype* GetLocalArray() = 0;
 		virtual void Echo(void)=0;
 		virtual void EchoDebug(std::string message)=0;
 		virtual void Assemble(void)=0;

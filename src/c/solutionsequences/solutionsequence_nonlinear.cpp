@@ -10,6 +10,8 @@
 
 #include "../classes/Inputs/TriaInput.h"
 
+#include </work/sagebaum/issm/ISSM_gcc14/externalpackages/codipack/codipackextra/include/codi/tools/validation/tapeOutput.hpp>
+
 using Tape = typename IssmDouble::Tape;
 using Real = typename IssmDouble::Real;
 using Identifier = typename IssmDouble::Identifier;
@@ -99,7 +101,7 @@ struct solutionsequence_nonlinear_state {
 		void initAD();
 		void finalizeAD();
 
-		bool step() {
+		bool step(bool force_write = false) {
 			//save pointer to old velocity
 			delete old_uf;
 			delete ug;
@@ -140,7 +142,7 @@ struct solutionsequence_nonlinear_state {
 
 			/*Increase count: */
 			count++;
-			if(converged==true){
+			if(force_write || converged==true){
 				femmodel->results->AddResult(new GenericExternalResult<int>(femmodel->results->Size()+1,StressbalanceConvergenceNumStepsEnum,count));
 				return false;
 			}
@@ -199,16 +201,16 @@ struct ADData_RevAcc {
 		FemModel* fem_model;
 		bool conserve_loads;
 
-		std::array<definitions, 2> enumsControl;
-		std::array<definitions, 1> enumsStatus;
+		std::array<definitions, 1> enumsControl;
+		std::array<definitions, 2> enumsStatus;
 
 		void init(FemModel* fem, bool cl) {
 			fem_model = fem;
 			conserve_loads = cl;
 			enumsControl[0] = MaterialsRheologyBbarEnum;
-			enumsControl[1] = VxEnum;
 
-			enumsStatus[0] = VyEnum;
+			enumsStatus[0] = VxEnum;
+			enumsStatus[1] = VyEnum;
 		}
 
 		void gatherControlIds() {
@@ -321,6 +323,9 @@ struct ADData_RevAcc {
 
 			global_tape.swap(temp_tape);
 
+			setControlValues();
+			setStatusValues(nullptr);
+
 			solutionsequence_nonlinear_state state;
 			state.init(fem_model, conserve_loads);
 
@@ -329,15 +334,36 @@ struct ADData_RevAcc {
 			std::vector<Identifier> rev_acc_y_out_ids;
 
 			// Record tape
-			setControlValues();
-			setStatusValues(state.uf);
+      global_tape.setActive();
+			auto func = [&] (IssmDouble& value) {
+				value = value.value();
+			};
+      iterateVector(func, state.uf);
 
 			registerStatusInIds(state.uf, rev_acc_y_in_ids);
 			registerControlInIds(rev_acc_u_in_ids);
 
-			state.step();
+      codi::TapeOutput<IssmDouble> tapeOutput = {};
+      static int counter = 0;
+      std::string name = "tape_" + std::to_string(counter);
+      tapeOutput.startStatementRecording(name, true, true, true, true);
+      tapeOutput.startEvaluationReverseRecordingDuringEvaluation(name + "_eval", true, true, true);
+      counter += 1;
+
+      auto start = IssmDouble::getTape().getPosition();
+      for(;;){
+        bool con = state.step();
+        if(!con) {
+          break;
+        }
+      }
+      tapeOutput.stopStatementRecording();
+      tapeOutput.stopEvaluationReverseRecordingDuringEvaluation();
+			//state.step(false);
+			//state.step(true);
 
 			registerStatusOutIds(state.uf, rev_acc_y_out_ids);
+      global_tape.setPassive();
 			state.finalize();
 
 			// Reverse accumulation procedure
@@ -356,12 +382,13 @@ struct ADData_RevAcc {
 			codi::CustomAdjointVectorInterface<IssmDouble>* adjoints = createAdjoints(vec_dim);
 			VectorAccess* cur_vi = adjoints->getVectorInterface();
 
-			for(int step = 0; step < state.max_nonlinear_iterations; step += 1) {
+			for(int step = 0; step < 1; step += 1) {
+			//for(int step = 0; step < state.max_nonlinear_iterations; step += 1) {
 				lambda_old = lambda;
 
 				// Evaluate dG/d(y,u)
 				updateAdjoint(lambda_old, cur_vi, rev_acc_y_out_ids);
-				tape->evaluate();
+				adjoints->evaluate();
 				getAdjoint(lambda, cur_vi, rev_acc_y_in_ids);
 				getAdjoint(u_b, cur_vi, rev_acc_u_in_ids);
 
@@ -411,7 +438,7 @@ struct ADData_RevAcc {
 
 	protected:
 
-		Real computeNorm(std::vector<Real> const& lambda, std::vector<Real> const& lambda_old, std::vector<Real>& norms, int vec_dim) {
+		void computeNorm(std::vector<Real> const& lambda, std::vector<Real> const& lambda_old, std::vector<Real>& norms, int vec_dim) {
 			for(Real& v : norms) {
 				v = 0.0;
 			}
@@ -442,7 +469,7 @@ struct ADData_RevAcc {
 			for(definitions cur : enumsStatus) {
 				iterateEnum(func, cur);
 			}
-			iterateVector(func, vec);
+			//iterateVector(func, vec);
 		}
 
 		template<typename Func>
@@ -455,7 +482,13 @@ struct ADData_RevAcc {
 
 		template<typename Func>
 		void iterateVector(Func&& func, Vector<IssmDouble>* vec) {
-			// TODO:
+			int local_size;
+			IssmDouble* array;
+			vec->GetLocalSize(&local_size);
+			array = vec->GetLocalArray();
+			for(int i = 0; i < local_size; i += 1) {
+				func(array[i]);
+			}
 		}
 
 		codi::CustomAdjointVectorInterface<IssmDouble>* createAdjoints(int vec_dim) {
@@ -491,6 +524,7 @@ void solutionsequence_nonlinear_state::initAD() {
 	adData->gatherControlIds();
 	adData->gatherControlValues();
 	adData->gatherStatusInIds(uf);
+		adData->gatherStatusOutValues(uf);
 }
 
 void solutionsequence_nonlinear_state::finalizeAD() {
@@ -500,18 +534,48 @@ void solutionsequence_nonlinear_state::finalizeAD() {
 		tape.setActive();
 
 		adData->gatherStatusOutIds(uf);
-		adData->gatherStatusOutValues(uf);
+		//adData->gatherStatusOutValues(uf);
 		adData->push();
 	} else {
 		delete adData;
 	}
 }
 
+template<typename Func>
+void iterateEnum(Func&& func, int enum_value, FemModel* fem) {
+	TriaInput* input = fem->inputs->GetTriaInput(enum_value);
+	for(int i = 0; i < input->N * input->M; i += 1) {
+		func(input->values[i]);
+	}
+}
+void registerInputs(int enum_value, FemModel* fem) {
+	Tape& tape = IssmDouble::getTape();
+	auto func = [&] (IssmDouble& value) {
+    if(value.getIdentifier() == 0) {
+      tape.registerInput(value);
+    }
+	};
+	iterateEnum(func, enum_value, fem);
+}
 
 void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
+  codi::TapeOutput<IssmDouble>* tapeOutput;
+  bool rev_acc = codi_global.has_reverseaccumulation;
 	solutionsequence_nonlinear_state state;
 	state.init(femmodel, conserve_loads);
-	state.initAD();
+  if(rev_acc) {
+	  state.initAD();
+  } else {
+    registerInputs(VxEnum, femmodel);
+    registerInputs(VyEnum, femmodel);
+    registerInputs(MaterialsRheologyBbarEnum, femmodel);
+    static int counter = 0;
+    std::string name = "tape_" + std::to_string(counter);
+    tapeOutput = new codi::TapeOutput<IssmDouble>();
+    tapeOutput->startStatementRecording(name, true, true, true, true);
+    tapeOutput->startEvaluationReverseRecordingDuringEvaluation(name + "_eval", true, true, true);
+    counter += 1;
+  }
 
 	for(;;){
 		bool con = state.step();
@@ -519,6 +583,15 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 			break;
 		}
 	}
-	state.finalizeAD();
+  if(rev_acc) {
+	  state.finalizeAD();
+  }
+  else {
+    ADData_RevAcc data;
+    data.init(femmodel, conserve_loads);
+    data.gatherStatusInIds(nullptr);
+    tapeOutput->stopStatementRecording();
+    tapeOutput->stopEvaluationReverseRecordingDuringEvaluation();
+  }
 	state.finalize();
 }

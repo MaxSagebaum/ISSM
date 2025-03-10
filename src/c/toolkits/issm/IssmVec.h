@@ -123,6 +123,10 @@ class IssmVec{
 		}
 		/*}}}*/
 
+		doubletype* GetLocalArray() {
+			return vector->GetLocalArray();
+		}
+
 		/*IssmVec specific routines*/
 		void Echo(void){/*{{{*/
 			vector->Echo();

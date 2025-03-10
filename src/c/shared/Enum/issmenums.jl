@@ -41,6 +41,7 @@
 	AutodiffDependentObjectsEnum
 	AutodiffDriverEnum
 	AutodiffEnablePreaccumulationEnum
+	AutodiffEnableReverseAccumulationEnum
 	AutodiffFosForwardIndexEnum
 	AutodiffFosReverseIndexEnum
 	AutodiffFovForwardIndicesEnum
@@ -3938,6 +3939,7 @@ function EnumToString(enum::IssmEnum)
 	if(enum==AutodiffDependentObjectsEnum) return "AutodiffDependentObjects" end
 	if(enum==AutodiffDriverEnum) return "AutodiffDriver" end
 	if(enum==AutodiffEnablePreaccumulationEnum) return "AutodiffEnablePreaccumulation" end
+	if(enum==AutodiffEnableReverseAccumulationEnum) return "AutodiffEnableReverseAccumulation" end
 	if(enum==AutodiffFosForwardIndexEnum) return "AutodiffFosForwardIndex" end
 	if(enum==AutodiffFosReverseIndexEnum) return "AutodiffFosReverseIndex" end
 	if(enum==AutodiffFovForwardIndicesEnum) return "AutodiffFovForwardIndices" end
@@ -7835,6 +7837,7 @@ function StringToEnum(name::String)
 	if(name=="AutodiffDependentObjects") return AutodiffDependentObjectsEnum  end
 	if(name=="AutodiffDriver") return AutodiffDriverEnum  end
 	if(name=="AutodiffEnablePreaccumulation") return AutodiffEnablePreaccumulationEnum  end
+	if(name=="AutodiffEnableReverseAccumulation") return AutodiffEnableReverseAccumulationEnum end
 	if(name=="AutodiffFosForwardIndex") return AutodiffFosForwardIndexEnum  end
 	if(name=="AutodiffFosReverseIndex") return AutodiffFosReverseIndexEnum  end
 	if(name=="AutodiffFovForwardIndices") return AutodiffFovForwardIndicesEnum  end
