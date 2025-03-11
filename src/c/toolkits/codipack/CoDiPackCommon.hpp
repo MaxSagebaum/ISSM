@@ -34,13 +34,7 @@ inline void setVectorPrimal(Real* vec, const Passive* pasVec, int n) {
 template<typename Real, typename Data>
 inline void getVectorGradData(const Real* vec, Data* dataVec, int n) {
   for(int i = 0; i < n; ++i) {
-	 #if _CODIPACK_MAJOR_>=2
     dataVec[i]=vec[i].getIdentifier();
-	 #elif _CODIPACK_MAJOR_==1
-	 dataVec[i]=vec[i].getGradientData();
-	 #else
-	 #error "_CODIPACK_MAJOR_ not supported"
-	 #endif
   }
 }
 
@@ -48,47 +42,23 @@ template<typename Real, typename Passive, typename Data>
 inline void getVectorPrimalAndGradData(const Real* vec, Passive* pasVec, Data* dataVec, int n) {
   for(int i = 0; i < n; ++i) {
     pasVec[i]=vec[i].getValue();
-	 #if _CODIPACK_MAJOR_>=2
     dataVec[i]=vec[i].getIdentifier();
-	 #elif _CODIPACK_MAJOR_==1
-	 dataVec[i]=vec[i].getGradientData();
-	 #else
-	 #error "_CODIPACK_MAJOR_ not supported"
-	 #endif
   }
 }
 
 template<typename Real, typename Passive, typename Data>
 inline void getPrimalAndGradData(const Real& value, Passive& pas, Data& data) {
   pas=value.getValue();
-  #if _CODIPACK_MAJOR_>=2
   data=value.getIdentifier();
-  #elif _CODIPACK_MAJOR_==1
-  data=value.getGradientData();
-  #else
-  #error "_CODIPACK_MAJOR_ not supported"
-  #endif
 }
 
 template<typename Real, typename Data>
 inline void registerVector(Real* vec, Data* dataVec, int n) {
-	#if _CODIPACK_MAJOR_>=2
 	typename Real::Tape& tape = Real::getTape();
-	#elif _CODIPACK_MAJOR_==1
-	typename Real::TapeType& tape = Real::getGlobalTape();
-	#else
-	#error "_CODIPACK_MAJOR_ not supported"
-	#endif
 
   for(int i = 0; i < n; ++i) {
     tape.registerInput(vec[i]);
-	 #if _CODIPACK_MAJOR_>=2
     dataVec[i]=vec[i].getIdentifier();
-	 #elif _CODIPACK_MAJOR_==1
-	 dataVec[i]=vec[i].getGradientData();
-	 #else
-	 #error "_CODIPACK_MAJOR_ not supported"
-	 #endif
   }
 }
 

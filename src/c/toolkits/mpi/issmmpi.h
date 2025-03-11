@@ -25,25 +25,8 @@
 			#include "medi/medi.hpp"
 			using namespace medi;
 			#if defined(_HAVE_CODIPACK_)
-			/*Old implementation of MeDiPack*/
-			//#include "codi/externals/codiMediPackTypes.hpp"
-			//#define TOOL CoDiPackTool<IssmDouble>
-			//#define AMPI_ADOUBLE TOOL::MPI_TYPE
-			//
-			//#include <codi/externals/codiMpiTypes.hpp>
-			//using MpiTypes = CoDiMpiTypes<IssmDouble>;
-			/*New implementation*/
-			#if _CODIPACK_MAJOR_>=2
 			#include <codi/tools/mpi/codiMpiTypes.hpp>
 			using MpiTypes = codi::CoDiMpiTypes<IssmDouble>;
-
-			#elif _CODIPACK_MAJOR_==1
-			#include <codi/externals/codiMpiTypes.hpp>
-			using MpiTypes = CoDiMpiTypes<IssmDouble>;
-
-			#else
-			#error "_CODIPACK_MAJOR_ not supported"
-			#endif
 
 			extern MpiTypes* mpiTypes;
 			#define AMPI_ADOUBLE mpiTypes->MPI_TYPE
