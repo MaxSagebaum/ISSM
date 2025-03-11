@@ -201,7 +201,7 @@ struct ADData_RevAcc {
 		FemModel* fem_model;
 		bool conserve_loads;
 
-		std::array<definitions, 1> enumsControl;
+		std::array<definitions, 4> enumsControl;
 		std::array<definitions, 2> enumsStatus;
 
     bool black_box_mode;
@@ -211,6 +211,9 @@ struct ADData_RevAcc {
 			fem_model = fem;
 			conserve_loads = cl;
 			enumsControl[0] = MaterialsRheologyBbarEnum;
+			enumsControl[1] = ThicknessEnum; // Test 3202
+			enumsControl[2] = SurfaceEnum;   // Test 3202
+			enumsControl[3] = BaseEnum;      // Test 3202
 
 			enumsStatus[0] = VxEnum;
 			enumsStatus[1] = VyEnum;
@@ -218,6 +221,15 @@ struct ADData_RevAcc {
       black_box_mode = bbm;
       forward_steps = 0;
 		}
+
+    void touchInputs() {
+			auto func = [&] (IssmDouble& value) {
+        (void) value;
+				// Do nothing.
+			};
+      iterateControl(func);
+      iterateStatus(func);
+    }
 
 		void gatherControlIds() {
 			auto func = [&] (IssmDouble& value) {
@@ -328,6 +340,7 @@ struct ADData_RevAcc {
 			Tape& global_tape = IssmDouble::getTape();
 
 			global_tape.swap(temp_tape);
+      touchInputs();
 
 			setControlValues();
 			setStatusValues();
@@ -517,7 +530,9 @@ void solutionsequence_nonlinear_state::initAD(bool bbm) {
 	was_active = tape.isActive();
 	tape.setPassive();
 	adData = new ADData_RevAcc();
+  // TODO: Check if transient computation can be problematic for index reuse.
 	adData->init(femmodel, conserve_loads, bbm);
+	adData->touchInputs();
 	adData->gatherControlIds();
 	adData->gatherControlValues();
 	adData->gatherStatusInIds();
