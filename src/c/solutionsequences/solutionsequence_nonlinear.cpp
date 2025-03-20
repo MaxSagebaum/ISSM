@@ -98,7 +98,7 @@ struct solutionsequence_nonlinear_state {
 			}
 		}
 
-		void initAD(bool bbm);
+		void initAD(bool bbm, int counter);
 		void finalizeAD();
 
 		bool step(bool force_write = false) {
@@ -206,8 +206,12 @@ struct ADData_RevAcc {
 
     bool black_box_mode;
     int forward_steps;
+    int counter;
 
-		void init(FemModel* fem, bool cl, bool bbm) {
+    int analysis_enum;
+    int configuration_enum;
+
+		void init(FemModel* fem, bool cl, bool bbm, int c) {
 			fem_model = fem;
 			conserve_loads = cl;
 			enumsControl[0] = MaterialsRheologyBbarEnum;
@@ -220,6 +224,10 @@ struct ADData_RevAcc {
 
       black_box_mode = bbm;
       forward_steps = 0;
+      counter = c;
+
+      fem_model->parameters->FindParam(&analysis_enum,AnalysisTypeEnum);
+      fem_model->parameters->FindParam(&configuration_enum,ConfigurationTypeEnum);
 		}
 
     void touchInputs() {
@@ -346,6 +354,7 @@ struct ADData_RevAcc {
 			setStatusValues();
 
 			solutionsequence_nonlinear_state state;
+      fem_model->SetCurrentConfiguration(configuration_enum, analysis_enum);
 			state.init(fem_model, conserve_loads);
       state.max_nonlinear_iterations = 100;
 
@@ -363,6 +372,11 @@ struct ADData_RevAcc {
 			registerStatusInIds(rev_acc_y_in_ids);
 			registerControlInIds(rev_acc_u_in_ids);
 
+      codi::TapeOutput<IssmDouble> tapeOutput = {};
+      std::string name = "tape_" + std::to_string(counter);
+      tapeOutput.startStatementRecording(name, true, true, true, true);
+      tapeOutput.startEvaluationReverseRecordingDuringEvaluation(name, true, true, true);
+
       if(black_box_mode) {
         for(int i = 0; i < forward_steps; i += 1){
           state.step();
@@ -371,6 +385,9 @@ struct ADData_RevAcc {
       else {
         state.step(true);
       }
+
+      tapeOutput.stopStatementRecording();
+      tapeOutput.stopEvaluationReverseRecordingDuringEvaluation();
 
 			registerStatusOutIds(rev_acc_y_out_ids);
       global_tape.setPassive();
@@ -525,13 +542,13 @@ struct ADData_RevAcc {
 
 };
 
-void solutionsequence_nonlinear_state::initAD(bool bbm) {
+void solutionsequence_nonlinear_state::initAD(bool bbm, int counter) {
 	Tape& tape = IssmDouble::getTape();
 	was_active = tape.isActive();
 	tape.setPassive();
 	adData = new ADData_RevAcc();
   // TODO: Check if transient computation can be problematic for index reuse.
-	adData->init(femmodel, conserve_loads, bbm);
+	adData->init(femmodel, conserve_loads, bbm, counter);
 	adData->touchInputs();
 	adData->gatherControlIds();
 	adData->gatherControlValues();
@@ -560,6 +577,16 @@ void solutionsequence_nonlinear_state::finalizeAD() {
 }
 
 template<typename Func>
+void iterateVector(Func&& func, Vector<IssmDouble>* vec) {
+	int local_size;
+	IssmDouble* array;
+	vec->GetLocalSize(&local_size);
+	array = vec->GetLocalArray();
+	for(int i = 0; i < local_size; i += 1) {
+		func(array[i]);
+	}
+}
+template<typename Func>
 void iterateEnum(Func&& func, int enum_value, FemModel* fem) {
 	TriaInput* input = fem->inputs->GetTriaInput(enum_value);
 	for(int i = 0; i < input->N * input->M; i += 1) {
@@ -576,14 +603,40 @@ void registerInputs(int enum_value, FemModel* fem) {
 	iterateEnum(func, enum_value, fem);
 }
 
+codi::TapeOutput<IssmDouble>* tapeOutput_inter = nullptr;
+
 void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
+  if(tapeOutput_inter != nullptr) {
+    tapeOutput_inter->stopStatementRecording();
+    tapeOutput_inter->stopEvaluationReverseRecordingDuringEvaluation();
+
+    //delete tapeOutput_inter;
+    tapeOutput_inter = nullptr;
+  }
+  static int counter = 0;
   codi::TapeOutput<IssmDouble>* tapeOutput;
   bool rev_acc = codi_global.has_reverseaccumulation;
 	solutionsequence_nonlinear_state state;
 	state.init(femmodel, conserve_loads);
   state.max_nonlinear_iterations = 100;
   if(rev_acc) {
-	  state.initAD(false);
+	  state.initAD(true, counter);
+  } else {
+    registerInputs(VxEnum, femmodel);
+    registerInputs(VyEnum, femmodel);
+    registerInputs(MaterialsRheologyBbarEnum, femmodel);
+    registerInputs(ThicknessEnum, femmodel);
+    registerInputs(SurfaceEnum, femmodel);
+    registerInputs(BaseEnum, femmodel);
+		auto func = [&] (IssmDouble& value) {
+			value = value.value();
+		};
+    iterateVector(func, state.uf);
+
+    std::string name = "tape_" + std::to_string(counter);
+    tapeOutput = new codi::TapeOutput<IssmDouble>();
+    tapeOutput->startStatementRecording(name, true, true, true, true);
+    tapeOutput->startEvaluationReverseRecordingDuringEvaluation(name, true, true, true);
   }
 
 	for(;;){
@@ -594,6 +647,29 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 	}
   if(rev_acc) {
 	  state.finalizeAD();
+    registerInputs(VelEnum, femmodel);
+    registerInputs(PressureEnum, femmodel);
+
   }
+  else {
+    ADData_RevAcc data;
+    data.init(femmodel, conserve_loads, false, 0);
+    data.gatherStatusInIds();
+    registerInputs(VxEnum, femmodel);
+    registerInputs(VyEnum, femmodel);
+    registerInputs(VelEnum, femmodel);
+    registerInputs(PressureEnum, femmodel);
+    tapeOutput->stopStatementRecording();
+    tapeOutput->stopEvaluationReverseRecordingDuringEvaluation();
+  }
+
+  if(counter == 0) {
+    std::string name = "tape_inter_" + std::to_string(counter);
+    tapeOutput_inter = new codi::TapeOutput<IssmDouble>();
+    tapeOutput_inter->startStatementRecording(name, true, true, true, true);
+    tapeOutput_inter->startEvaluationReverseRecordingDuringEvaluation(name, true, true, true);
+  }
+
 	state.finalize();
+  counter += 1;
 }
