@@ -60,6 +60,10 @@ void CoDi_global::start() {
 	// TODO: Maybe add preallocation of tape.
 	CoDiReal::getTape().setActive();
 
+#ifdef CODIPACK_TAG
+	CoDiReal::getTape().setCurTag(1);
+#endif
+
 	recordStart();
 }
 

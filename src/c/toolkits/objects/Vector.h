@@ -131,8 +131,8 @@ class Vector{
 			if(type==PetscVecType){
 #ifdef _HAVE_PETSC_
 				std::cerr << "GetLocaArray not implemented for petsc." << std::endl;
-				return nullptr;
 #endif
+				return nullptr;
 			}
 			else {
 				return ivector->GetLocalArray();
