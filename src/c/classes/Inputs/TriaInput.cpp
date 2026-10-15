@@ -74,7 +74,7 @@ Input* TriaInput::copy() {/*{{{*/
 	TriaInput* output = new TriaInput(this->numberofelements_local,this->numberofvertices_local,this->interpolation);
 
 	xMemCpy<IssmDouble>(output->values,this->values,this->M*this->N);
-	xMemCpy<IssmDouble>(output->element_values,this->element_values,TriaRef::NumberofNodes(this->interpolation));
+	//TODO: Validate that this is correct. // xMemCpy<IssmDouble>(output->element_values,this->element_values,TriaRef::NumberofNodes(this->interpolation));
 
 	return output;
 }
