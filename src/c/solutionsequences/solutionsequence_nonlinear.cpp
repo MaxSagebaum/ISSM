@@ -15,6 +15,7 @@
 #include </home/msagebaum/Kaiserslautern/Programms/CoDiPack_issm/include/codi/tools/algorithms/base/noOpApplicationIO.hpp>
 #include </home/msagebaum/Kaiserslautern/Programms/CoDiPack_issm/include/codi/tools/algorithms/fileIO/noOpFileIO.hpp>
 #include </home/msagebaum/Kaiserslautern/Programms/CoDiPack_issm/include/codi/tools/algorithms/stateValidation.hpp>
+#include </home/msagebaum/Kaiserslautern/Programms/CoDiPack_issm/include/codi/tools/algorithms/innerLoopSpecialHandling.h>
 //#include </home/msagebaum/Kaiserslautern/Programms/issm/ISSM/externalpackages/codipack/include/codi/tools/algorithms/base/noOpApplicationIOInterface.hpp>
 
 using Tape = typename IssmDouble::Tape;
@@ -204,6 +205,89 @@ struct solutionsequence_nonlinear_state {
 		}
 };
 
+struct solutionsequence_nonlinear_app;
+
+int global_checkpoint_counter = 0;
+
+struct IssmCheckpoint : public codi::algorithms::DefaultCheckpoint<double> {
+	public:
+
+		using Base = codi::algorithms::DefaultCheckpoint<double>;
+		using PassiveReal = double;  ///< Underlying computational type.
+
+		int check_id = 0;
+
+						/// Constructor.
+		IssmCheckpoint(int iteration) : Base(iteration) {}
+
+						/// \copydoc CheckpointHandle.
+		int getIteration() const {
+			return iteration;
+		}
+
+		template<typename App>
+		void fillData(App& app) {
+			solutionsequence_nonlinear_app& app_casts = dynamic_cast<solutionsequence_nonlinear_app&>(app);
+
+			global_checkpoint_counter += 1;
+			check_id = global_checkpoint_counter;
+			app_casts.fem_model->CheckPointAD(check_id);
+		}
+
+		template<typename App>
+		void restoreData(App& app) {
+			solutionsequence_nonlinear_app& app_casts = dynamic_cast<solutionsequence_nonlinear_app&>(app);
+
+			app_casts.fem_model->CheckPointAD(check_id);
+		}
+};
+
+struct TestCheckpoint : public codi::algorithms::StateVectorCheckpoint<double> {
+	public:
+
+		using Base = codi::algorithms::StateVectorCheckpoint<double>;
+		using PassiveReal = double;  ///< Underlying computational type.
+
+		Vector<IssmDouble>* uf;
+
+						/// Constructor.
+		TestCheckpoint(int iteration) : Base(iteration) {}
+
+		~TestCheckpoint() {
+			if(nullptr != uf) {
+				delete uf;
+			}
+			uf = nullptr;
+		}
+
+						/// \copydoc CheckpointHandle.
+		int getIteration() const {
+			return iteration;
+		}
+
+		template<typename App>
+		void fillData(App& app) {
+			solutionsequence_nonlinear_app& app_cast = dynamic_cast<solutionsequence_nonlinear_app&>(app);
+
+			uf = app_cast.state.uf->Duplicate();
+
+			Base::fillData(app);
+		}
+
+		template<typename App>
+		void restoreData(App& app) {
+			Base::restoreData(app);
+
+			solutionsequence_nonlinear_app& app_cast = dynamic_cast<solutionsequence_nonlinear_app&>(app);
+
+			uf->Copy(app_cast.state.uf);
+			InputUpdateFromConstantx(app_cast.state.femmodel, false, ConvergedEnum);
+
+			app_cast.state.finalize();
+			app_cast.state.init(app_cast.fem_model, app_cast.cl);
+		}
+};
+
 struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInterface<IssmDouble> {
 		using Type = IssmDouble;
 		using Base = codi::algorithms::ApplicationInterface<Type>;
@@ -215,6 +299,9 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 
 		using IterFunc = std::function<void (Type& value, size_t pos)>;
 
+		//using CM = codi::algorithms::StateBasedCheckpointManager<Type>;
+		using CM = codi::algorithms::DefaultCheckpointManager<Type, TestCheckpoint>;
+
 		solutionsequence_nonlinear_state state;
 
 		FemModel* fem_model;
@@ -224,12 +311,13 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 		std::vector<definitions> enumsX = {};
 		std::vector<definitions> enumsP = {};
 		std::vector<definitions> enumsZ = {};
+		std::vector<definitions> enumsO = {};
 
 		int analysis_enum;
 		int configuration_enum;
 
-		std::shared_ptr<codi::algorithms::NoOpFileIO> noFileIo = {std::make_shared<codi::algorithms::NoOpFileIO>(true)};
-		codi::algorithms::StateBasedCheckpointManager<Type> cm;
+		std::shared_ptr<codi::algorithms::NoOpFileIO> noFileIo = {std::make_shared<codi::algorithms::NoOpFileIO>(false)};
+		CM cm;
 		codi::algorithms::NoOpApplicationIO<Type> appIO = {};
 
 		solutionsequence_nonlinear_app(FemModel* mod, bool cl) : Base(), fem_model(mod), cl(cl), cm(".", this, noFileIo) {}
@@ -246,6 +334,15 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			iterateY(func);
 			iterateX(func);
 		}
+
+		void createInput(definitions enum_value, definitions copy_from) {
+
+			TriaInput* input = fem_model->inputs->GetTriaInput(enum_value);
+			if(nullptr == input) {
+				fem_model->inputs->DuplicateInput(copy_from, enum_value);
+			}
+		}
+
 		void prepare() {
 			enumsX.push_back(MaterialsRheologyBbarEnum);
 			enumsX.push_back(ThicknessEnum);
@@ -255,8 +352,13 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			enumsY.push_back(VxEnum);
 			enumsY.push_back(VyEnum);
 
-			enumsZ.push_back(PressureEnum);
-			enumsZ.push_back(VelEnum);
+			// Extra status entries, that are not direct part of the computation. They are other results, that are used afterwards.
+			enumsY.push_back(PressureEnum);
+			enumsY.push_back(VelEnum);
+
+			// TODO: Make better
+			createInput(PressureEnum, VxEnum);
+			createInput(VelEnum, VxEnum);
 
 			fem_model->parameters->FindParam(&analysis_enum,AnalysisTypeEnum);
 			fem_model->parameters->FindParam(&configuration_enum,ConfigurationTypeEnum);
@@ -264,12 +366,19 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			touchInputs();
 		}
 
+		void prepareReverse() {
+			fem_model->SetCurrentConfiguration(configuration_enum, analysis_enum);
+		}
+
 		template<typename Func>
 		int iterateEnum(Func&& func, definitions enum_value, int offset) {
 			TriaInput* input = fem_model->inputs->GetTriaInput(enum_value);
-			int total = input->N * input->M;
-			for(int i = 0; i < total; i += 1) {
-				func(input->values[i], offset + i);
+			int total = 0;
+			if(nullptr != input) {
+				total = input->N * input->M;
+				for(int i = 0; i < total; i += 1) {
+					func(input->values[i], offset + i);
+				}
 			}
 
 			return offset + total;
@@ -289,12 +398,14 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 		virtual void iterateX(IterFunc&& func) { iterateEnumVec(func, enumsX, 0); }
 		virtual void iterateP(IterFunc&& func) { iterateEnumVec(func, enumsP, 0); }
 		virtual void iterateZ(IterFunc&& func) { iterateEnumVec(func, enumsZ, 0); }
+		//virtual void iterateO(IterFunc&& func) { iterateEnumVec(func, enumsO, 0); }
 
 		// TODO: Optimize
 		virtual size_t getSizeY() { return iterateEnumVec([](Type&, int){}, enumsY, 0); }
 		virtual size_t getSizeX() { return iterateEnumVec([](Type&, int){}, enumsX, 0); }
 		virtual size_t getSizeP() { return iterateEnumVec([](Type&, int){}, enumsP, 0); }
 		virtual size_t getSizeZ() { return iterateEnumVec([](Type&, int){}, enumsZ, 0);  }
+		//virtual size_t getSizeO() { return iterateEnumVec([](Type&, int){}, enumsO, 0);  }
 
 		virtual int getNumberOfGradientSeeds() {
 			return 1;
@@ -306,12 +417,23 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 		}
 
 		virtual void initialize() {
-			auto func = [this] (IssmDouble& value, size_t pos) {
-				(void) pos;
-				Base::initFunc(value);
-			};
-			iterateX(func);
-			iterateY(func);
+			int cur_configuration_enum;
+			int cur_analysis_enum;
+			fem_model->parameters->FindParam(&cur_analysis_enum,AnalysisTypeEnum);
+			fem_model->parameters->FindParam(&cur_configuration_enum,ConfigurationTypeEnum);
+
+			if(cur_configuration_enum != configuration_enum || cur_analysis_enum != analysis_enum) {
+				fem_model->SetCurrentConfiguration(configuration_enum, analysis_enum);
+			}
+
+			if(nullptr != Base::initFunc) {
+				auto func = [this] (IssmDouble& value, size_t pos) {
+					(void) pos;
+					Base::initFunc(value);
+				};
+				iterateX(func);
+				iterateY(func);
+			}
 			state.init(fem_model, cl);
 		}
 		virtual void evaluateG() {
@@ -374,17 +496,17 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 	Identifier start = tape.getIndexManager().getIndex(tape.getIndexManager().getLargestCreatedIndex());
 #endif
 
-	bool rev_acc = codi_global.has_reverseaccumulation;
+	int rev_acc_level = codi_global.reverseaccumulation_level;
 
-	if(!rev_acc) {
+	if(0 == rev_acc_level) {
 		solutionsequence_nonlinear_state state = {};
 
 		state.init(femmodel, conserve_loads);
 		while(state.step()) {}
 		state.finalize();
 	} else {
-		solutionsequence_nonlinear_app app(femmodel, conserve_loads);
-		app.prepare();
+		std::shared_ptr<solutionsequence_nonlinear_app> app = std::make_shared<solutionsequence_nonlinear_app>(femmodel, conserve_loads);
+		app->prepare();
 
 #ifdef CODIPACK_TAG
 		codi::algorithms::StateValidationSettings settings = {};
@@ -396,7 +518,7 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 		settings.prefix = codi::StringUtil::format("tag_run_%03d_", call_count);
 		codi::algorithms::StateValidation<IssmDouble> validation = {settings};
 
-		validation.run(app);
+		validation.run(*app.get());
 		IssmDouble::getTape().setCurTag(1);
 
 		auto setTag = [&tape] (IssmDouble& value, size_t pos) {
@@ -404,19 +526,47 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 
 			tape.setTagOnVariable(value);
 		};
-		app.iterateX(setTag);
-		app.iterateY(setTag);
-		app.iterateP(setTag);
-		app.iterateZ(setTag);
+		app->iterateX(setTag);
+		app->iterateY(setTag);
+		app->iterateP(setTag);
+		app->iterateZ(setTag);
 		#else
 
-		codi::algorithms::PrimalEvaluationSettings settings = {};
-		codi::algorithms::PrimalEvaluation<IssmDouble> primal = {settings};
+		codi::algorithms::PrimalEvaluationSettings primal_settings = {};
+		primal_settings.writePrimalResiduum = false;
+		primal_settings.writeYOutputs = false;
+		primal_settings.writeZOutputs = false;
+		std::shared_ptr<codi::algorithms::PrimalEvaluation<IssmDouble>> primal = std::make_shared<codi::algorithms::PrimalEvaluation<IssmDouble>>(primal_settings);
 
-		primal.run(app);
+		std::cout << "Special handling entry." << std::endl;
+		if(1 == rev_acc_level) {
+			primal->run(*app.get());
+		} else if(2 == rev_acc_level){
+			using CM = codi::algorithms::StateControlBasedCheckpointManager<IssmDouble>;
+			//using CM = codi::algorithms::DefaultCheckpointManager<IssmDouble, IssmCheckpoint>;
+			std::shared_ptr<CM> cm = std::make_shared<CM>(".", app.get(), app->noFileIo);
+			codi::algorithms::BlackBoxSettings adjoint_settings = {};
+			adjoint_settings.outputPrimalConvergence = false;
+			std::shared_ptr<codi::algorithms::BlackBox<IssmDouble>> adjoint = std::make_shared<codi::algorithms::BlackBox<IssmDouble>>(adjoint_settings);
+			codi::algorithms::InnerLoopSpecialHandlingSettings settings = {};
+			codi::algorithms::InnerLoopSpecialHandling<IssmDouble> handling(primal, adjoint, app, cm, settings);
+
+			handling.run(*app.get());
+		} else {
+			codi::algorithms::CheckpointTestSettings settings = {};
+			settings.checkpointIter = 0;
+			settings.compareIter.clear();
+			for(int i = 0; i <= rev_acc_level; i += 1) {
+				settings.compareIter.push_back(i);
+			}
+			codi::algorithms::CheckpointTest<IssmDouble> cpt(settings);
+
+			cpt.run(*app.get());
+		}
+		std::cout << "Special handling exit." << std::endl;
 
 #endif
-		app.state.finalize();
+		app->state.finalize();
 	}
 
 #ifndef CODIPACK_TAG
