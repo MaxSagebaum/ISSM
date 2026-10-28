@@ -18,8 +18,8 @@
 #include </home/msagebaum/Kaiserslautern/Programms/CoDiPack_issm/include/codi/tools/algorithms/innerLoopSpecialHandling.h>
 //#include </home/msagebaum/Kaiserslautern/Programms/issm/ISSM/externalpackages/codipack/include/codi/tools/algorithms/base/noOpApplicationIOInterface.hpp>
 
-#include </home/msagebaum/Kaiserslautern/Programms/ad_debugger/build_temp/install/include/ad_writer/json_writer.h>
-#include </home/msagebaum/Kaiserslautern/Programms/ad_debugger/build_temp/install/include/ad_writer/codi_tape_writer.hpp>
+// #include </home/msagebaum/Kaiserslautern/Programms/ad_debugger/build_temp/install/include/ad_writer/json_writer.h>
+// #include </home/msagebaum/Kaiserslautern/Programms/ad_debugger/build_temp/install/include/ad_writer/codi_tape_writer.hpp>
 
 using Tape = typename IssmDouble::Tape;
 using Real = typename IssmDouble::Real;
@@ -30,86 +30,86 @@ using ExtFunc = codi::ExternalFunction<Tape>;
 
 // struct ADData_RevAcc;
 
-struct ReverseActionData {
-		ad_writer::JsonWriter* writer = nullptr;
-		ad_writer::CoDiTapeWriter<IssmDouble>* item = nullptr;
+// struct ReverseActionData {
+// 		ad_writer::JsonWriter* writer = nullptr;
+// 		ad_writer::CoDiTapeWriter<IssmDouble>* item = nullptr;
 
-		using ES = codi::EventSystem<Tape>;
-		using Handle = ES::Handle;
+// 		using ES = codi::EventSystem<Tape>;
+// 		using Handle = ES::Handle;
 
-		int level = 0;
+// 		int level = 0;
 
-		Handle start_rec_handle = {};
-		Handle stop_rec_handle = {};
-		Handle eval_handle = {};
+// 		Handle start_rec_handle = {};
+// 		Handle stop_rec_handle = {};
+// 		Handle eval_handle = {};
 
-		static void actionStart(Tape* tape, void* d, VectorAccess* va) {
-			ReverseActionData* self = static_cast<ReverseActionData*>(d);
+// 		static void actionStart(Tape* tape, void* d, VectorAccess* va) {
+// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
 
-			std::cout << "action start" << std::endl;
-			if(1 == self->level) {
-				self->item->stopTapeReverseEvaluationRecording();
-				self->writer->finalize();
-			} else if(2 == self->level) {
-				ES::deregisterListener(self->eval_handle);
-				ES::deregisterListener(self->start_rec_handle);
-				ES::deregisterListener(self->stop_rec_handle);
-			}
-		}
+// 			std::cout << "action start" << std::endl;
+// 			if(1 == self->level) {
+// 				self->item->stopTapeReverseEvaluationRecording();
+// 				self->writer->finalize();
+// 			} else if(2 == self->level) {
+// 				ES::deregisterListener(self->eval_handle);
+// 				ES::deregisterListener(self->start_rec_handle);
+// 				ES::deregisterListener(self->stop_rec_handle);
+// 			}
+// 		}
 
-		static void actionEnd(Tape* tape, void* d, VectorAccess* va) {
-			ReverseActionData* self = static_cast<ReverseActionData*>(d);
+// 		static void actionEnd(Tape* tape, void* d, VectorAccess* va) {
+// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
 
-			std::cout << "action end" << std::endl;
-			if(1 == self->level) {
-				self->item->startTapeReverseEvaluationRecording();
-			} else if(2 == self->level) {
-				self->start_rec_handle = ES::registerTapeStartRecordingListener(actionStartRecording, self);
-				self->stop_rec_handle = ES::registerTapeStopRecordingListener(actionStopRecording, self);
-				self->eval_handle = ES::registerTapeEvaluateListener(actionEvaluation, self);
-			}
-		}
+// 			std::cout << "action end" << std::endl;
+// 			if(1 == self->level) {
+// 				self->item->startTapeReverseEvaluationRecording();
+// 			} else if(2 == self->level) {
+// 				self->start_rec_handle = ES::registerTapeStartRecordingListener(actionStartRecording, self);
+// 				self->stop_rec_handle = ES::registerTapeStopRecordingListener(actionStopRecording, self);
+// 				self->eval_handle = ES::registerTapeEvaluateListener(actionEvaluation, self);
+// 			}
+// 		}
 
-		static void actionDelete(Tape* tape, void* d) {
-			ReverseActionData* self = static_cast<ReverseActionData*>(d);
+// 		static void actionDelete(Tape* tape, void* d) {
+// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
 
-			delete self->writer;
-			delete self;
-		}
+// 			delete self->writer;
+// 			delete self;
+// 		}
 
-		static void actionNoDelete(Tape* tape, void* d) {
-		}
+// 		static void actionNoDelete(Tape* tape, void* d) {
+// 		}
 
-		static void actionStartRecording(Tape& tape, void* d) {
-			ReverseActionData* self = static_cast<ReverseActionData*>(d);
+// 		static void actionStartRecording(Tape& tape, void* d) {
+// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
 
-			std::cout << "action start recording" << std::endl;
-			self->item->startTapeRecording();
-		}
+// 			std::cout << "action start recording" << std::endl;
+// 			self->item->startTapeRecording();
+// 		}
 
-		static void actionStopRecording(Tape& tape, void* d) {
-			ReverseActionData* self = static_cast<ReverseActionData*>(d);
+// 		static void actionStopRecording(Tape& tape, void* d) {
+// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
 
-			std::cout << "action stop recording" << std::endl;
-			self->item->stopTapeRecording();
-		}
+// 			std::cout << "action stop recording" << std::endl;
+// 			self->item->stopTapeRecording();
+// 		}
 
-		static void actionEvaluation(Tape&, Position const&, Position const&,
-																 VectorAccess*, codi::EventHints::EvaluationKind,
-																 codi::EventHints::Endpoint p, void* d) {
+// 		static void actionEvaluation(Tape&, Position const&, Position const&,
+// 																 VectorAccess*, codi::EventHints::EvaluationKind,
+// 																 codi::EventHints::Endpoint p, void* d) {
 
-			ReverseActionData* self = static_cast<ReverseActionData*>(d);
+// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
 
-			if(codi::EventHints::Endpoint::Begin == p) {
-				std::cout << "action evluation start" << std::endl;
-				self->item->startTapeReverseEvaluationRecording();
-			} else if(codi::EventHints::Endpoint::End == p) {
-				std::cout << "action evluation end" << std::endl;
-				self->item->stopTapeReverseEvaluationRecording();
-				self->writer->finalize();
-			}
-		}
-};
+// 			if(codi::EventHints::Endpoint::Begin == p) {
+// 				std::cout << "action evluation start" << std::endl;
+// 				self->item->startTapeReverseEvaluationRecording();
+// 			} else if(codi::EventHints::Endpoint::End == p) {
+// 				std::cout << "action evluation end" << std::endl;
+// 				self->item->stopTapeReverseEvaluationRecording();
+// 				self->writer->finalize();
+// 			}
+// 		}
+// };
 
 /** \copydoc codi::Namespace */
 namespace codi {
@@ -698,14 +698,19 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 		settings.prefix = codi::StringUtil::format("tag_run_%03d_", call_count);
 		codi::algorithms::StateValidation<IssmDouble> validation = {settings};
 
-		validation.run(*app.get());
-		IssmDouble::getTape().setCurTag(1);
-
 		auto setTag = [&tape] (IssmDouble& value, size_t pos) {
 			(void)pos;
 
 			tape.setTagOnVariable(value);
 		};
+
+		IssmDouble::getTape().setCurTag(settings.initTag);
+		app->iterateX(setTag);
+		app->iterateY(setTag);
+
+		validation.run(*app.get());
+		IssmDouble::getTape().setCurTag(1);
+
 		app->iterateX(setTag);
 		app->iterateY(setTag);
 		app->iterateP(setTag);
