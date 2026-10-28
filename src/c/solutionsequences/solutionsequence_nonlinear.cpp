@@ -222,6 +222,7 @@ struct solutionsequence_nonlinear_state {
 		Loads* savedloads;
 
 		// // AD
+		bool force_zero = false;
 		// bool was_active;
 		// ADData_RevAcc* adData;
 
@@ -274,6 +275,8 @@ struct solutionsequence_nonlinear_state {
 		}
 
 		bool step(bool force_write = false) {
+			bool r = true;
+
 			// save pointer to old velocity
 			delete old_uf;
 			delete ug;
@@ -324,27 +327,27 @@ struct solutionsequence_nonlinear_state {
 			if (force_write || converged == true) {
 				femmodel->results->AddResult(
 						new GenericExternalResult<int>(femmodel->results->Size() + 1, StressbalanceConvergenceNumStepsEnum, count));
-				return false;
+				r = false;
 			}
-			if (count >= max_nonlinear_iterations) {
+			if (r && count >= max_nonlinear_iterations) {
 				_printf0_("   maximum number of nonlinear iterations (" << max_nonlinear_iterations << ") exceeded\n");
 				converged = true;
 				femmodel->results->AddResult(new GenericExternalResult<int>(
 						femmodel->results->Size() + 1, StressbalanceConvergenceNumStepsEnum, max_nonlinear_iterations));
 				InputUpdateFromConstantx(femmodel, converged, ConvergedEnum);
 				InputUpdateFromSolutionx(femmodel, ug);
-				return false;
+				r = false;
 			}
 
 			/*Set the matrix entries to zero if we do an other iteration*/
-			if (femmodel->loads->numrifts == 0) {
+			if (force_zero || femmodel->loads->numrifts == 0) {
 				Kff->SetZero();
 				Kfs->SetZero();
 				df->Set(0);
 				pf->Set(0);
 			}
 
-			return true;
+			return r;
 		}
 
 		void finalize() {
@@ -415,7 +418,7 @@ struct TestCheckpoint : public codi::algorithms::StateVectorCheckpoint<double> {
 		using Base = codi::algorithms::StateVectorCheckpoint<double>;
 		using PassiveReal = double;  ///< Underlying computational type.
 
-		Vector<IssmDouble>* uf;
+		Vector<IssmDouble>* uf = nullptr;
 
 						/// Constructor.
 		TestCheckpoint(int iteration) : Base(iteration) {}
@@ -670,6 +673,7 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 	} else {
 		std::shared_ptr<solutionsequence_nonlinear_app> app = std::make_shared<solutionsequence_nonlinear_app>(femmodel, conserve_loads);
 		app->prepare();
+		app->state.force_zero = true;
 
 		std::vector<int> ids = {};
 		auto gatherIds = [&ids] (IssmDouble& value, int pos) {
