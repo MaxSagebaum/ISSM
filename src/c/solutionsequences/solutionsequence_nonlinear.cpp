@@ -351,6 +351,9 @@ struct solutionsequence_nonlinear_state {
 		}
 
 		void finalize() {
+			// // Recompute here, to avoid dangling references. (Evalauted in regular tape context.)
+			// InputUpdateFromSolutionx(femmodel, ug);
+
 			/*delete matrices after the iteration loop*/
 			if (femmodel->loads->numrifts == 0) {
 				delete Kff;
@@ -439,7 +442,11 @@ struct TestCheckpoint : public codi::algorithms::StateVectorCheckpoint<double> {
 		void fillData(App& app) {
 			solutionsequence_nonlinear_app& app_cast = dynamic_cast<solutionsequence_nonlinear_app&>(app);
 
-			uf = app_cast.state.uf->Duplicate();
+			if(3 < codi_global.reverseaccumulation_level) {
+				if(nullptr != app_cast.state.uf) {
+					uf = app_cast.state.uf->Duplicate();
+				}
+			}
 
 			Base::fillData(app);
 		}
@@ -450,11 +457,17 @@ struct TestCheckpoint : public codi::algorithms::StateVectorCheckpoint<double> {
 
 			solutionsequence_nonlinear_app& app_cast = dynamic_cast<solutionsequence_nonlinear_app&>(app);
 
-			uf->Copy(app_cast.state.uf);
+			if(3 < codi_global.reverseaccumulation_level) {
+				if(nullptr != uf) {
+					uf->Copy(app_cast.state.uf);
+				}
+			}
 			InputUpdateFromConstantx(app_cast.state.femmodel, false, ConvergedEnum);
 
-			app_cast.state.finalize();
-			app_cast.state.init(app_cast.fem_model, app_cast.cl);
+			if(3 < codi_global.reverseaccumulation_level) {
+				app_cast.state.finalize();
+				app_cast.state.init(app_cast.fem_model, app_cast.cl);
+			}
 		}
 };
 
@@ -523,8 +536,22 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			enumsY.push_back(VyEnum);
 
 			// Extra status entries, that are not direct part of the computation. They are other results, that are used afterwards.
-			enumsZ.push_back(PressureEnum);
-			enumsZ.push_back(VelEnum);
+			if(3 == codi_global.reverseaccumulation_level) {
+				// enumsZ.push_back(VxEnum);  // Also use enumY as Z enums
+				// enumsZ.push_back(VyEnum);  // Also use enumY as Z enums
+				enumsZ.push_back(PressureEnum);
+				enumsZ.push_back(VelEnum);
+			}
+			if(2 == codi_global.reverseaccumulation_level) {
+				enumsZ.push_back(PressureEnum);
+				enumsZ.push_back(VelEnum);
+			}
+#ifdef CODIPACK_TAG
+			if(0 != codi_global.reverseaccumulation_level) {
+				enumsY.push_back(PressureEnum);
+				enumsY.push_back(VelEnum);
+			}
+	#endif
 
 			// TODO: Make better
 			createInput(PressureEnum, VxEnum);
@@ -601,6 +628,10 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			// 	iterateY(func);
 			// }
 
+			if(3 <= codi_global.reverseaccumulation_level) {
+				evaluateP();
+			}
+
 		}
 		virtual void evaluateG() {
 			// Disable uf. It is used for non active computation.
@@ -611,12 +642,12 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 
 			state.step();
 		}
-		virtual void evaluateF() {}
+		virtual void evaluateF() { evaluateG(); }
 		virtual void evaluateP() { state.init(fem_model, cl); }
 
-		virtual Res residuumY(std::vector<Real> const& v1, std::vector<Real> const& v2) { return Res{}; }
-		virtual Res residuumX(std::vector<Real> const& v1, std::vector<Real> const& v2) { return Res{}; }
-		virtual Res residuumP(std::vector<Real> const& v1, std::vector<Real> const& v2) { return Res{}; }
+		virtual Res residuumY(std::vector<Real> const& v1, std::vector<Real> const& v2) { return Res::vectorBasedResiduum(v1, v2); }
+		virtual Res residuumX(std::vector<Real> const& v1, std::vector<Real> const& v2) { return Res::vectorBasedResiduum(v1, v2); }
+		virtual Res residuumP(std::vector<Real> const& v1, std::vector<Real> const& v2) { return Res::vectorBasedResiduum(v1, v2); }
 
 		virtual codi::algorithms::CheckpointManagerInterface* getCheckpointManager() { return &cm; }
 		virtual codi::algorithms::ApplicationIOInterface<Type>* getIOInterface() { return &appIO; }
@@ -624,7 +655,7 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 		virtual codi::algorithms::ApplicationHints getHints() {
 			using codi::algorithms::ApplicationHintsFlags;
 
-			return ApplicationHintsFlags::InitializationRequired | ApplicationHintsFlags::PComputationIsAvailable;
+			return ApplicationHintsFlags::InitializationRequired | ApplicationHintsFlags::PComputationIsAvailable; //| (codi_global.reverseaccumulation_level == 3 ? ApplicationHintsFlags::FComputationIsAvailable : ApplicationHintsFlags::InitializationRequired);
 		}
 
 		virtual int getIteration() { return state.count; }
@@ -747,6 +778,20 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 			adjoint_settings.outputPrimalConvergence = false;
 			std::shared_ptr<codi::algorithms::BlackBox<IssmDouble>> adjoint = std::make_shared<codi::algorithms::BlackBox<IssmDouble>>(adjoint_settings);
 			codi::algorithms::InnerLoopSpecialHandlingSettings settings = {};
+			codi::algorithms::InnerLoopSpecialHandling<IssmDouble> handling(primal, adjoint, app, cm, settings);
+
+			handling.run(*app.get());
+		} else if(3 == rev_acc_level){
+			using CM = codi::algorithms::StateControlBasedCheckpointManager<IssmDouble>;
+			//using CM = codi::algorithms::DefaultCheckpointManager<IssmDouble, IssmCheckpoint>;
+			std::shared_ptr<CM> cm = std::make_shared<CM>(".", app.get(), app->noFileIo);
+			codi::algorithms::ReverseAccumulationSettings adjoint_settings = {};
+			adjoint_settings.outputConvergence = true;
+			adjoint_settings.writeRestart = false;
+			adjoint_settings.writeResults = false;
+			std::shared_ptr<codi::algorithms::ReverseAccumulation<IssmDouble>> adjoint = std::make_shared<codi::algorithms::ReverseAccumulation<IssmDouble>>(adjoint_settings);
+			codi::algorithms::InnerLoopSpecialHandlingSettings settings = {};
+			settings.is_rev_acc_handling = true;
 			codi::algorithms::InnerLoopSpecialHandling<IssmDouble> handling(primal, adjoint, app, cm, settings);
 
 			handling.run(*app.get());
