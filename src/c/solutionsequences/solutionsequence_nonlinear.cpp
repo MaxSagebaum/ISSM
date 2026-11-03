@@ -518,14 +518,6 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			iterateX(func);
 		}
 
-		void createInput(definitions enum_value, definitions copy_from) {
-
-			TriaInput* input = fem_model->inputs->GetTriaInput(enum_value);
-			if(nullptr == input) {
-				fem_model->inputs->DuplicateInput(copy_from, enum_value);
-			}
-		}
-
 		void prepare() {
 			enumsX.push_back(MaterialsRheologyBbarEnum);
 			enumsX.push_back(ThicknessEnum);
@@ -534,28 +526,6 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 
 			enumsY.push_back(VxEnum);
 			enumsY.push_back(VyEnum);
-
-			// Extra status entries, that are not direct part of the computation. They are other results, that are used afterwards.
-			if(3 == codi_global.reverseaccumulation_level) {
-				// enumsZ.push_back(VxEnum);  // Also use enumY as Z enums
-				// enumsZ.push_back(VyEnum);  // Also use enumY as Z enums
-				enumsZ.push_back(PressureEnum);
-				enumsZ.push_back(VelEnum);
-			}
-			if(2 == codi_global.reverseaccumulation_level) {
-				enumsZ.push_back(PressureEnum);
-				enumsZ.push_back(VelEnum);
-			}
-#ifdef CODIPACK_TAG
-			if(0 != codi_global.reverseaccumulation_level) {
-				enumsY.push_back(PressureEnum);
-				enumsY.push_back(VelEnum);
-			}
-	#endif
-
-			// TODO: Make better
-			createInput(PressureEnum, VxEnum);
-			createInput(VelEnum, VxEnum);
 
 			fem_model->parameters->FindParam(&analysis_enum,AnalysisTypeEnum);
 			fem_model->parameters->FindParam(&configuration_enum,ConfigurationTypeEnum);
