@@ -33,6 +33,9 @@ struct CoDi_global {
 		bool has_memory_output;
 		bool has_preaccumulation;
 		int reverseaccumulation_level;
+		int reverseaccumulation_max_steps;
+		CoDiReal reverseaccumulation_abs_tol;
+		CoDiReal reverseaccumulation_rel_tol;
 
 		std::ofstream time_output;
 		std::ofstream memory_output;

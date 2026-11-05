@@ -755,13 +755,12 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 			using CM = codi::algorithms::StateControlBasedCheckpointManager<IssmDouble>;
 			//using CM = codi::algorithms::DefaultCheckpointManager<IssmDouble, IssmCheckpoint>;
 			std::shared_ptr<CM> cm = std::make_shared<CM>(".", app.get(), app->noFileIo);
-			codi::algorithms::ReverseAccumulationSettings adjoint_settings = {};
-			adjoint_settings.outputConvergence = true;
-			adjoint_settings.writeRestart = false;
-			adjoint_settings.writeResults = false;
-			std::shared_ptr<codi::algorithms::ReverseAccumulation<IssmDouble>> adjoint = std::make_shared<codi::algorithms::ReverseAccumulation<IssmDouble>>(adjoint_settings);
+			codi::algorithms::BlackBoxWithCheckpointsSettings adjoint_settings = {};
+			adjoint_settings.checkPrimalConvergence = true;
+			adjoint_settings.verbose = false;
+			adjoint_settings.end = 10000;
+			std::shared_ptr<codi::algorithms::BlackBoxWithCheckpoints<IssmDouble>> adjoint = std::make_shared<codi::algorithms::BlackBoxWithCheckpoints<IssmDouble>>(adjoint_settings);
 			codi::algorithms::InnerLoopSpecialHandlingSettings settings = {};
-			settings.is_rev_acc_handling = true;
 			codi::algorithms::InnerLoopSpecialHandling<IssmDouble> handling(primal, adjoint, app, cm, settings);
 
 			handling.run(*app.get());
@@ -769,12 +768,16 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 			using CM = codi::algorithms::StateControlBasedCheckpointManager<IssmDouble>;
 			//using CM = codi::algorithms::DefaultCheckpointManager<IssmDouble, IssmCheckpoint>;
 			std::shared_ptr<CM> cm = std::make_shared<CM>(".", app.get(), app->noFileIo);
-			codi::algorithms::BlackBoxWithCheckpointsSettings adjoint_settings = {};
-			adjoint_settings.checkPrimalConvergence = true;
-			adjoint_settings.verbose = true;
-			adjoint_settings.end = 10000;
-			std::shared_ptr<codi::algorithms::BlackBoxWithCheckpoints<IssmDouble>> adjoint = std::make_shared<codi::algorithms::BlackBoxWithCheckpoints<IssmDouble>>(adjoint_settings);
+			codi::algorithms::ReverseAccumulationSettings adjoint_settings = {};
+			adjoint_settings.outputConvergence = false;
+			adjoint_settings.writeRestart = false;
+			adjoint_settings.writeResults = false;
+			adjoint_settings.maxIterations = codi_global.reverseaccumulation_max_steps;
+			adjoint_settings.absThreshold = codi_global.reverseaccumulation_abs_tol.getValue();
+			adjoint_settings.relThreshold = codi_global.reverseaccumulation_rel_tol.getValue();
+			std::shared_ptr<codi::algorithms::ReverseAccumulation<IssmDouble>> adjoint = std::make_shared<codi::algorithms::ReverseAccumulation<IssmDouble>>(adjoint_settings);
 			codi::algorithms::InnerLoopSpecialHandlingSettings settings = {};
+			settings.is_rev_acc_handling = true;
 			codi::algorithms::InnerLoopSpecialHandling<IssmDouble> handling(primal, adjoint, app, cm, settings);
 
 			handling.run(*app.get());

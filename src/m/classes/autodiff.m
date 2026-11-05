@@ -6,20 +6,24 @@
 classdef autodiff
 	properties (SetAccess=public)  
 		% {{{ 
-		isautodiff            = false;
-		dependents            = {};
-		independents          = {};
-		driver                = 'fos_forward';
-		obufsize              = NaN;
-		lbufsize              = NaN;
-		cbufsize              = NaN;
-		tbufsize              = NaN;
-		gcTriggerRatio        = NaN;
-		gcTriggerMaxSize      = NaN;
-		tapeAlloc             = NaN;
-		outputTapeMemory      = 0;
-		outputTime            = 0;
-		enablePreaccumulation = 0;
+		isautodiff                  = false;
+		dependents                  = {};
+		independents                = {};
+		driver                      = 'fos_forward';
+		obufsize                    = NaN;
+		lbufsize                    = NaN;
+		cbufsize                    = NaN;
+		tbufsize                    = NaN;
+		gcTriggerRatio              = NaN;
+		gcTriggerMaxSize            = NaN;
+		tapeAlloc                   = NaN;
+		outputTapeMemory            = 0;
+		outputTime                  = 0;
+		enablePreaccumulation       = 0;
+		enableReverseAccumulation   = 0;
+		reverseAccumulationAbsTol   = 1e-8;
+		reverseAccumulationMaxSteps = 1000;
+		reverseAccumulationRelTol   = 1e-8;
 		end
 		%}}}
 	methods
@@ -64,6 +68,12 @@ classdef autodiff
 			% Memory reduction options
 			md = checkfield(md,'fieldname','autodiff.enablePreaccumulation','>=',0);
 
+			% Reverse accumulation options
+			md = checkfield(md,'fieldname','autodiff.enableReverseAccumulation','>=',0);
+			md = checkfield(md,'fieldname','autodiff.reverseAccumulationAbsTol','>=',0);
+			md = checkfield(md,'fieldname','autodiff.reverseAccumulationMaxSteps','>=',0);
+			md = checkfield(md,'fieldname','autodiff.reverseAccumulationRelTol','>=',0);
+
 			%go through our dependents and independents and check consistency: 
 			for i=1:numel(self.dependents)
 				dep=self.dependents{i};
@@ -99,6 +109,10 @@ classdef autodiff
 			fielddisplay(self,'outputTapeMemory','Write AD tape memory statistics to file ad_mem.dat');
 			fielddisplay(self,'outputTime','Write AD recording and evaluation times to file ad_time.dat');
 			fielddisplay(self,'enablePreaccumulation','Enable CoDiPack preaccumulation in augmented places');
+			fielddisplay(self,'enableReverseAccumulation','Enable CoDiPack reverse accumulation for nonlinear solutions. 0=off, 1=primal, 2=black box, 3=black box with checkpoints, 4=reverse accumulation');
+			fielddisplay(self,'reverseAccumulationAbsTol','Absolute tolerance for reverse accumulation');
+			fielddisplay(self,'reverseAccumulationMaxSteps','Max steps for reverse accumulation');
+			fielddisplay(self,'reverseAccumulationRelTol','Relative tolerance for reverse accumulation');
 		end % }}}
 		function marshall(self,prefix,md,fid) % {{{
 
@@ -127,6 +141,13 @@ classdef autodiff
 
 			%memory reduction options
 			WriteData(fid,prefix,'object',self,'fieldname','enablePreaccumulation','format','Boolean');
+
+			% Reverse accumulation options
+			WriteData(fid,prefix,'object',self,'fieldname','enableReverseAccumulation','format','Integer');
+			WriteData(fid,prefix,'object',self,'fieldname','reverseAccumulationAbsTol','format','Double');
+			WriteData(fid,prefix,'object',self,'fieldname','reverseAccumulationMaxSteps','format','Integer');
+			WriteData(fid,prefix,'object',self,'fieldname','reverseAccumulationRelTol','format','Double');
+
 			%process dependent variables
 			num_dependent_objects=numel(self.dependents);
 			WriteData(fid,prefix,'data',num_dependent_objects,'name','md.autodiff.num_dependent_objects','format','Integer');

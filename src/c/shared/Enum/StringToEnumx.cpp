@@ -54,6 +54,9 @@ int  StringToEnumx(const char* name,bool notfounderror){
 	      else if (strcmp(name,"AutodiffDependentObjects")==0) return AutodiffDependentObjectsEnum;
 	      else if (strcmp(name,"AutodiffDriver")==0) return AutodiffDriverEnum;
 	      else if (strcmp(name,"AutodiffEnablePreaccumulation")==0) return AutodiffEnablePreaccumulationEnum;
+	      else if (strcmp(name,"AutodiffReverseAccumulationAbsTolEnum")==0) return AutodiffReverseAccumulationAbsTolEnum;
+	      else if (strcmp(name,"AutodiffReverseAccumulationMaxStepsEnum")==0) return AutodiffReverseAccumulationMaxStepsEnum;
+	      else if (strcmp(name,"AutodiffReverseAccumulationRelTolEnum")==0) return AutodiffReverseAccumulationRelTolEnum;
 	      else if (strcmp(name,"AutodiffEnableReverseAccumulation")==0) return AutodiffEnableReverseAccumulationEnum;
 	      else if (strcmp(name,"AutodiffFosForwardIndex")==0) return AutodiffFosForwardIndexEnum;
 	      else if (strcmp(name,"AutodiffFosReverseIndex")==0) return AutodiffFosReverseIndexEnum;

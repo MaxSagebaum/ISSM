@@ -16,6 +16,9 @@ void CoDi_global::init(Parameters* parameters) {
 	parameters->FindParam(&has_memory_output, AutodiffOutputTapeMemoryEnum);
 	parameters->FindParam(&has_preaccumulation, AutodiffEnablePreaccumulationEnum);
 	parameters->FindParam(&reverseaccumulation_level, AutodiffEnableReverseAccumulationEnum);
+	parameters->FindParam(&reverseaccumulation_max_steps, AutodiffReverseAccumulationMaxStepsEnum);
+	parameters->FindParam(&reverseaccumulation_abs_tol, AutodiffReverseAccumulationAbsTolEnum);
+	parameters->FindParam(&reverseaccumulation_rel_tol, AutodiffReverseAccumulationRelTolEnum);
 
 	if (0 == IssmComm::GetRank()) {
 		if (has_time_output) {

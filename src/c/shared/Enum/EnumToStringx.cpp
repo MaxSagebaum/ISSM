@@ -54,6 +54,9 @@ const char* EnumToStringx(int en){
 		case AutodiffDependentObjectsEnum : return "AutodiffDependentObjects";
 		case AutodiffDriverEnum : return "AutodiffDriver";
 		case AutodiffEnablePreaccumulationEnum : return "AutodiffEnablePreaccumulation";
+	        case AutodiffReverseAccumulationAbsTolEnum : return "AutodiffReverseAccumulationAbsTolEnum";
+	        case AutodiffReverseAccumulationMaxStepsEnum : return "AutodiffReverseAccumulationMaxStepsEnum";
+	        case AutodiffReverseAccumulationRelTolEnum : return "AutodiffReverseAccumulationRelTolEnum";
 		case AutodiffEnableReverseAccumulationEnum: return "AutodiffEnableReverseAccumulation";
 		case AutodiffFosForwardIndexEnum : return "AutodiffFosForwardIndex";
 		case AutodiffFosReverseIndexEnum : return "AutodiffFosReverseIndex";

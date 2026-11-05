@@ -28,6 +28,10 @@ class autodiff(object):
         self.outputTapeMemory = 0
         self.outputTime = 0
         self.enablePreaccumulation = 0
+        self.enableReverseAccumulation = 0;
+        self.reverseAccumulationAbsTol = 1e-8;
+        self.reverseAccumulationMaxSteps = 1000;
+        self.reverseAccumulationRelTol = 1e-8;
         if not len(args):
             self.setdefaultparameters()
         else:
@@ -50,6 +54,10 @@ class autodiff(object):
         s += '{}\n'.format(fielddisplay(self, 'outputTapeMemory', 'Write AD tape memory statistics to file ad_mem.dat'))
         s += '{}\n'.format(fielddisplay(self, 'outputTime', 'Write AD recording and evaluation times to file ad_time.dat'))
         s += '{}\n'.format(fielddisplay(self, 'enablePreaccumulation', 'Enable CoDiPack preaccumulation in augmented places'))
+        s += '{}\n'.format(fielddisplay(self, 'enableReverseAccumulation','Enable CoDiPack reverse accumulation for nonlinear solutions. 0=off, 1=primal, 2=black box, 3=black box with checkpoints, 4=reverse accumulation'))
+        s += '{}\n'.format(fielddisplay(self, 'reverseAccumulationAbsTol','Absolute tolerance for reverse accumulation'))
+        s += '{}\n'.format(fielddisplay(self, 'reverseAccumulationMaxSteps','Max steps for reverse accumulation'))
+        s += '{}\n'.format(fielddisplay(self, 'reverseAccumulationRelTol','Relative tolerance for reverse accumulation'))
 
         return s
     # }}}
@@ -84,6 +92,12 @@ class autodiff(object):
 
         # Memory reduction options
         md = checkfield(md, 'fieldname', 'autodiff.enablePreaccumulation', '>=', 0)
+
+        # Reverse accumulation options
+        md = checkfield(md,'fieldname','autodiff.enableReverseAccumulation','>=',0);
+        md = checkfield(md,'fieldname','autodiff.reverseAccumulationAbsTol','>=',0);
+        md = checkfield(md,'fieldname','autodiff.reverseAccumulationMaxSteps','>=',0);
+        md = checkfield(md,'fieldname','autodiff.reverseAccumulationRelTol','>=',0);
 
         # Driver value
         md = checkfield(md, 'fieldname', 'autodiff.driver', 'values', ['fos_forward', 'fov_forward', 'fov_forward_all', 'fos_reverse', 'fov_reverse', 'fov_reverse_all'])
@@ -122,6 +136,12 @@ class autodiff(object):
 
         # Memory reduction options
         WriteData(fid, prefix, 'object', self, 'fieldname', 'enablePreaccumulation', 'format', 'Boolean')
+
+        # Reverse accumulation options
+        WriteData(fid,prefix,'object',self,'fieldname','enableReverseAccumulation','format','Integer');
+        WriteData(fid,prefix,'object',self,'fieldname','reverseAccumulationAbsTol','format','Double');
+        WriteData(fid,prefix,'object',self,'fieldname','reverseAccumulationMaxSteps','format','Integer');
+        WriteData(fid,prefix,'object',self,'fieldname','reverseAccumulationRelTol','format','Double');
 
         # Process dependent variables
         num_dependent_objects = len(self.dependents)

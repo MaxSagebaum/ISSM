@@ -17,6 +17,10 @@ function autodiff (){
 		this.outputTapeMemory = 0;
 		this.outputTime = 0;
 		this.enablePreaccumulation = 0;
+		this.enableReverseAccumulation = 0;
+		this.reverseAccumulationAbsTol = 1e-8;
+		this.reverseAccumulationMaxSteps = 1000;
+		this.reverseAccumulationRelTol = 1e-8;
 
 	}// }}}
 	this.disp= function(){// {{{
@@ -36,6 +40,10 @@ function autodiff (){
 		fielddisplay(this,'outputTapeMemory','Write AD tape memory statistics to file ad_mem.dat');
 		fielddisplay(this,'outputTime','Write AD recording and evaluation times to file ad_time.dat');
 		fielddisplay(this,'enablePreaccumulation','Enable CoDiPack preaccumulation in augmented places');
+		fielddisplay(this,'enableReverseAccumulation','Enable CoDiPack reverse accumulation for nonlinear solutions. 0=off, 1=primal, 2=black box, 3=black box with checkpoints, 4=reverse accumulation');
+		fielddisplay(this,'reverseAccumulationAbsTol','Absolute tolerance for reverse accumulation');
+		fielddisplay(this,'reverseAccumulationMaxSteps','Max steps for reverse accumulation');
+		fielddisplay(this,'reverseAccumulationRelTol','Relative tolerance for reverse accumulation');
 
 	}// }}}
 	this.classname= function(){// {{{
@@ -64,6 +72,12 @@ function autodiff (){
 
 		//Memory reduction options
 		checkfield(md,'fieldname','autodiff.enablePreaccumulation','>=',0);
+
+		//Reverse accumulation options
+		checkfield(md,'fieldname','autodiff.enableReverseAccumulation','>=',0);
+		checkfield(md,'fieldname','autodiff.reverseAccumulationAbsTol','>=',0);
+		checkfield(md,'fieldname','autodiff.reverseAccumulationMaxSteps','>=',0);
+		checkfield(md,'fieldname','autodiff.reverseAccumulationRelTol','>=',0);
 
 		//go through our dependents and independents and check consistency: 
 		for (var i=0;i<this.dependents.length;i++){
@@ -102,6 +116,12 @@ function autodiff (){
 		//}}}
 		//memory reduction options {{{
 		WriteData(fid,prefix,'object',this,'fieldname','enablePreaccumulation','format','Boolean');
+		//}}}
+		//Reverse accumulation options {{{
+		WriteData(fid,prefix,'object',this,'fieldname','enableReverseAccumulation','format','Integer');
+		WriteData(fid,prefix,'object',this,'fieldname','reverseAccumulationAbsTol','format','Double');
+		WriteData(fid,prefix,'object',this,'fieldname','reverseAccumulationMaxSteps','format','Integer');
+		WriteData(fid,prefix,'object',this,'fieldname','reverseAccumulationRelTol','format','Double');
 		//}}}
 		//process dependent variables {{{
 		num_dependent_objects=this.dependents.length;
