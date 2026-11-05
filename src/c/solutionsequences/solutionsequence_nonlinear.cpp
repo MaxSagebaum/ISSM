@@ -442,7 +442,7 @@ struct TestCheckpoint : public codi::algorithms::StateVectorCheckpoint<double> {
 		void fillData(App& app) {
 			solutionsequence_nonlinear_app& app_cast = dynamic_cast<solutionsequence_nonlinear_app&>(app);
 
-			if(3 < codi_global.reverseaccumulation_level) {
+			if(4 < codi_global.reverseaccumulation_level) {
 				if(nullptr != app_cast.state.uf) {
 					uf = app_cast.state.uf->Duplicate();
 				}
@@ -457,14 +457,14 @@ struct TestCheckpoint : public codi::algorithms::StateVectorCheckpoint<double> {
 
 			solutionsequence_nonlinear_app& app_cast = dynamic_cast<solutionsequence_nonlinear_app&>(app);
 
-			if(3 < codi_global.reverseaccumulation_level) {
+			if(4 < codi_global.reverseaccumulation_level) {
 				if(nullptr != uf) {
 					uf->Copy(app_cast.state.uf);
 				}
 			}
 			InputUpdateFromConstantx(app_cast.state.femmodel, false, ConvergedEnum);
 
-			if(3 < codi_global.reverseaccumulation_level) {
+			if(4 < codi_global.reverseaccumulation_level) {
 				app_cast.state.finalize();
 				app_cast.state.init(app_cast.fem_model, app_cast.cl);
 			}
@@ -598,9 +598,6 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			// 	iterateY(func);
 			// }
 
-			if(3 <= codi_global.reverseaccumulation_level) {
-				evaluateP();
-			}
 
 		}
 		virtual void evaluateG() {
@@ -625,7 +622,10 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 		virtual codi::algorithms::ApplicationHints getHints() {
 			using codi::algorithms::ApplicationHintsFlags;
 
-			return ApplicationHintsFlags::InitializationRequired | ApplicationHintsFlags::PComputationIsAvailable; //| (codi_global.reverseaccumulation_level == 3 ? ApplicationHintsFlags::FComputationIsAvailable : ApplicationHintsFlags::InitializationRequired);
+			return ApplicationHintsFlags::InitializationRequired | ApplicationHintsFlags::PComputationIsAvailable |
+						 ApplicationHintsFlags::PRequiresY | ApplicationHintsFlags::PComputesY |
+						 ApplicationHintsFlags::PStateIsAvailable | ApplicationHintsFlags::TempNewInitialization |
+						 ((codi_global.reverseaccumulation_level == 2) ? ApplicationHintsFlags::TempNewInitialization : ApplicationHintsFlags::InitializationComputesP);
 		}
 
 		virtual int getIteration() { return state.count; }
@@ -762,6 +762,19 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 			std::shared_ptr<codi::algorithms::ReverseAccumulation<IssmDouble>> adjoint = std::make_shared<codi::algorithms::ReverseAccumulation<IssmDouble>>(adjoint_settings);
 			codi::algorithms::InnerLoopSpecialHandlingSettings settings = {};
 			settings.is_rev_acc_handling = true;
+			codi::algorithms::InnerLoopSpecialHandling<IssmDouble> handling(primal, adjoint, app, cm, settings);
+
+			handling.run(*app.get());
+		} else if(4 == rev_acc_level){
+			using CM = codi::algorithms::StateControlBasedCheckpointManager<IssmDouble>;
+			//using CM = codi::algorithms::DefaultCheckpointManager<IssmDouble, IssmCheckpoint>;
+			std::shared_ptr<CM> cm = std::make_shared<CM>(".", app.get(), app->noFileIo);
+			codi::algorithms::BlackBoxWithCheckpointsSettings adjoint_settings = {};
+			adjoint_settings.checkPrimalConvergence = true;
+			adjoint_settings.verbose = true;
+			adjoint_settings.end = 10000;
+			std::shared_ptr<codi::algorithms::BlackBoxWithCheckpoints<IssmDouble>> adjoint = std::make_shared<codi::algorithms::BlackBoxWithCheckpoints<IssmDouble>>(adjoint_settings);
+			codi::algorithms::InnerLoopSpecialHandlingSettings settings = {};
 			codi::algorithms::InnerLoopSpecialHandling<IssmDouble> handling(primal, adjoint, app, cm, settings);
 
 			handling.run(*app.get());
