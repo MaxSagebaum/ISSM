@@ -72,6 +72,7 @@ void TriaInput::Reset(int interp_in){/*{{{*/
 Input* TriaInput::copy() {/*{{{*/
 
 	TriaInput* output = new TriaInput(this->numberofelements_local,this->numberofvertices_local,this->interpolation);
+	output->ChangeEnum(this->InstanceEnum());
 
 	xMemCpy<IssmDouble>(output->values,this->values,this->M*this->N);
 	//TODO: Validate that this is correct. // xMemCpy<IssmDouble>(output->element_values,this->element_values,TriaRef::NumberofNodes(this->interpolation));
@@ -112,8 +113,11 @@ void TriaInput::Echo(void){/*{{{*/
 void TriaInput::Marshall(MarshallHandle* marshallhandle){ /*{{{*/
 
 	int object_enum = TriaInputEnum;
-   marshallhandle->call(object_enum);
+	marshallhandle->call(object_enum);
 
+	int type = this->InstanceEnum();
+	marshallhandle->call(type);
+	this->ChangeEnum(type);
 	marshallhandle->call(this->numberofelements_local);
 	marshallhandle->call(this->numberofvertices_local);
 	marshallhandle->call(this->interpolation);
