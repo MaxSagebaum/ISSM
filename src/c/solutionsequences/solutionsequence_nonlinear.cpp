@@ -691,8 +691,8 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 
 #ifdef CODIPACK_TAG
 		codi::algorithms::StateValidationSettings settings = {};
-		settings.checkDoNotChangeYinP = true;
-		settings.checkDoNotUseYinP = true;
+		settings.checkDoNotChangeYinP = false;
+		settings.checkDoNotUseYinP = false;
 		settings.initTag = 10;
 		settings.iterationTagOffset = 100;
 		settings.start = 0;
