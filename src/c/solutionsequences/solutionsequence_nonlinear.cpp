@@ -527,6 +527,12 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			enumsY.push_back(VxEnum);
 			enumsY.push_back(VyEnum);
 
+			// Additional enums for machalling checkpoints
+			enumsY.push_back(VxBaseEnum);
+			enumsY.push_back(VxSurfaceEnum);
+			enumsY.push_back(VyBaseEnum);
+			enumsY.push_back(VySurfaceEnum);
+
 			fem_model->parameters->FindParam(&analysis_enum,AnalysisTypeEnum);
 			fem_model->parameters->FindParam(&configuration_enum,ConfigurationTypeEnum);
 
