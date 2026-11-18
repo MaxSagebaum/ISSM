@@ -618,9 +618,22 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 		virtual void evaluateF() { evaluateG(); }
 		virtual void evaluateP() { state.init(fem_model, cl); }
 
-		virtual Res residuumY(std::vector<Real> const& v1, std::vector<Real> const& v2) { return Res::vectorBasedResiduum(v1, v2); }
-		virtual Res residuumX(std::vector<Real> const& v1, std::vector<Real> const& v2) { return Res::vectorBasedResiduum(v1, v2); }
-		virtual Res residuumP(std::vector<Real> const& v1, std::vector<Real> const& v2) { return Res::vectorBasedResiduum(v1, v2); }
+		Res computeRes(std::vector<Real> const& v1, std::vector<Real> const& v2) {
+			Res local_res = Res::vectorBasedResiduum(v1, v2);
+			local_res.l2 *= local_res.l2;
+
+			ISSM_MPI_Allreduce(ISSM_MPI_IN_PLACE, &local_res.l1,1,ISSM_MPI_PDOUBLE,ISSM_MPI_SUM, IssmComm::GetComm());
+			ISSM_MPI_Allreduce(ISSM_MPI_IN_PLACE, &local_res.l2,1,ISSM_MPI_PDOUBLE,ISSM_MPI_SUM, IssmComm::GetComm());
+			ISSM_MPI_Allreduce(ISSM_MPI_IN_PLACE, &local_res.lMax,1,ISSM_MPI_PDOUBLE,ISSM_MPI_MAX, IssmComm::GetComm());
+
+			local_res.l2 = std::sqrt(local_res.l2);
+
+			return local_res;
+		}
+
+		virtual Res residuumY(std::vector<Real> const& v1, std::vector<Real> const& v2) { return computeRes(v1, v2); }
+		virtual Res residuumX(std::vector<Real> const& v1, std::vector<Real> const& v2) { return computeRes(v1, v2); }
+		virtual Res residuumP(std::vector<Real> const& v1, std::vector<Real> const& v2) { return computeRes(v1, v2); }
 
 		virtual codi::algorithms::CheckpointManagerInterface* getCheckpointManager() { return &cm; }
 		virtual codi::algorithms::ApplicationIOInterface<Type>* getIOInterface() { return &appIO; }
