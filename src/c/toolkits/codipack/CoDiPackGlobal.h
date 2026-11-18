@@ -46,6 +46,9 @@ struct CoDi_global {
 		time_point evaluate_start;
 		time_point evaluate_end;
 
+		bool transient_activity_tracking = false;
+		bool transient_inputs_restored = false;
+
 		int run_count;
 
 		// Misc functions.

@@ -49,7 +49,19 @@ void CoDi_global::print(std::ostream& out) const {
 }
 
 void CoDi_global::registerInput(CoDiReal& value) {
-	CoDiReal::getTape().registerInput(value);
+	bool reg = true;
+	if(transient_activity_tracking) {
+		reg = CoDiReal::getTape().isIdentifierActive(value.getIdentifier());
+
+		if(transient_inputs_restored) {
+			// This is a restored identifier, clear it before use.
+			value.getIdentifier() = typename CoDiReal::Identifier();
+		}
+	}
+
+	if(reg) {
+		CoDiReal::getTape().registerInput(value);
+	}
 	input_indices.push_back(value.getIdentifier());
 }
 

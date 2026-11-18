@@ -347,7 +347,17 @@ double transient_ad(FemModel* femmodel, double* G, double* Jlist){/*{{{*/
 	RegisterInputFunctor  *hdl_regin        = NULL;
 	RegisterOutputFunctor *hdl_regout       = NULL;
 
+	/*Get X (control)*/
+	IssmDouble *X = NULL; int Xsize;
+	GetVectorFromControlInputsx(&X,&Xsize,femmodel->elements,femmodel->nodes,femmodel->vertices,femmodel->loads,femmodel->materials,femmodel->parameters,"value");
+
+	using Tape = typename IssmDouble::Tape;
+	Tape& tape = IssmDouble::getTape();
+	tape.setActivityTracking(true);
 	while(time < finaltime - (yts*DBL_EPSILON)){ //make sure we run up to finaltime.
+
+		if(my_rank==0) for(int i=0; i < Xsize; i++) codi_global.registerInput(X[i]);
+		SetControlInputsFromVectorx(femmodel,X);
 
 		/*Time Increment*/
 		switch(timestepping){
@@ -397,16 +407,16 @@ double transient_ad(FemModel* femmodel, double* G, double* Jlist){/*{{{*/
 		femmodel->Marshall(hdl_countdoubles);
 		if(hdl_countdoubles->DoubleCount()>Ysize) Ysize= hdl_countdoubles->DoubleCount();
 		delete hdl_countdoubles;
+
+		tape.reset();
 	}
+
+	tape.setActivityTracking(false);
 
 	int finalstep = step;
 	if(VerboseSolution()) _printf0_("   done with initial complete transient\n");
 
 	/*__________________________________________________________________________________*/
-
-	/*Get X (control)*/
-	IssmDouble *X = NULL; int Xsize;
-	GetVectorFromControlInputsx(&X,&Xsize,femmodel->elements,femmodel->nodes,femmodel->vertices,femmodel->loads,femmodel->materials,femmodel->parameters,"value");
 
 	/*Initialize model state adjoint (Yb)*/
 	double *Yb  = xNewZeroInit<double>(Ysize);
@@ -421,6 +431,8 @@ double transient_ad(FemModel* femmodel, double* G, double* Jlist){/*{{{*/
 	codi_global.start();
 
 	/*Reverse dependent (f)*/
+	codi_global.transient_activity_tracking = true;
+	codi_y_data.transient_activity_tracking = true;
 	hdl_regin = new RegisterInputFunctor(&codi_y_data);
 	femmodel->Marshall(hdl_regin);
 	delete hdl_regin;
@@ -455,6 +467,8 @@ double transient_ad(FemModel* femmodel, double* G, double* Jlist){/*{{{*/
 	double *Xb  = xNewZeroInit<double>(Xsize);
 	codi_global.updateFullGradient(Xb, Xsize);
 	codi_y_data.getFullGradient(Yb, Ysize);
+
+	codi_y_data.transient_inputs_restored = true;
 
 	/*reverse loop for transient step (G)*/
 	for(vector<int>::reverse_iterator iter = checkpoint_steps.rbegin(); iter != checkpoint_steps.rend(); iter++){
