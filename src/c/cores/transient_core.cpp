@@ -353,7 +353,13 @@ double transient_ad(FemModel* femmodel, double* G, double* Jlist){/*{{{*/
 
 	using Tape = typename IssmDouble::Tape;
 	Tape& tape = IssmDouble::getTape();
-	tape.setActivityTracking(true);
+	// TODO: check why results are different tape.setActivityTracking(true);
+	tape.setActive();
+	#ifdef CODIPACK_TAG
+	int cur_tag = 1;
+	IssmDouble::getTape().setCurTag(cur_tag);
+	#endif
+
 	while(time < finaltime - (yts*DBL_EPSILON)){ //make sure we run up to finaltime.
 
 		if(my_rank==0) for(int i=0; i < Xsize; i++) codi_global.registerInput(X[i]);
@@ -411,7 +417,8 @@ double transient_ad(FemModel* femmodel, double* G, double* Jlist){/*{{{*/
 		tape.reset();
 	}
 
-	tape.setActivityTracking(false);
+	tape.setPassive();
+	// TODO: tape.setActivityTracking(false);
 
 	int finalstep = step;
 	if(VerboseSolution()) _printf0_("   done with initial complete transient\n");
@@ -429,6 +436,11 @@ double transient_ad(FemModel* femmodel, double* G, double* Jlist){/*{{{*/
 
 	/*Start tracing*/
 	codi_global.start();
+
+#ifdef CODIPACK_TAG
+	cur_tag += 1;
+	IssmDouble::getTape().setCurTag(cur_tag);
+#endif
 
 	/*Reverse dependent (f)*/
 	codi_global.transient_activity_tracking = true;
@@ -479,6 +491,11 @@ double transient_ad(FemModel* femmodel, double* G, double* Jlist){/*{{{*/
 
 		codi_y_data.clear();
 		codi_global.start();
+
+	#ifdef CODIPACK_TAG
+		cur_tag += 1;
+		IssmDouble::getTape().setCurTag(cur_tag);
+	#endif
 
 		/*Get new Ysize*/
 		hdl_countdoubles = new CountDoublesFunctor();
@@ -542,6 +559,8 @@ double transient_ad(FemModel* femmodel, double* G, double* Jlist){/*{{{*/
 		codi_global.updateFullGradient(Xb, Xsize);
 		codi_y_data.getFullGradient(Yb, Ysize);	// Yb is overwritten here.
 	}
+
+	codi_global.transient_activity_tracking = false;
 
 	/*Clear tape*/
 	codi_global.clear();

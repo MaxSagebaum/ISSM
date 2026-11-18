@@ -690,6 +690,7 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 		codi::ReverseFileOutput<IssmDouble>::addReverseOutput(ids, "", codi::StringUtil::format("x_before_%03d.dat", call_count),false);
 
 #ifdef CODIPACK_TAG
+		int outer_tag = IssmDouble::getTape().getCurTag();
 		codi::algorithms::StateValidationSettings settings = {};
 		settings.checkDoNotChangeYinP = false;
 		settings.checkDoNotUseYinP = false;
@@ -710,7 +711,7 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 		app->iterateY(setTag);
 
 		validation.run(*app.get());
-		IssmDouble::getTape().setCurTag(1);
+		IssmDouble::getTape().setCurTag(outer_tag);
 
 		app->iterateX(setTag);
 		app->iterateY(setTag);

@@ -100,7 +100,11 @@ void CoDi_global::getFullGradient(double* vec, size_t size) {
 
 	Tape& tape = CoDiReal::getTape();
 	for(size_t i = 0; i < input_indices.size(); i += 1) {
-		vec[i] = tape.getGradient(input_indices[i]);
+		if(tape.isIdentifierActive(input_indices[i])) {
+			vec[i] = tape.getGradient(input_indices[i]);
+		} else {
+			vec[i] = 0.0;
+		}
 	}
 }
 
@@ -111,7 +115,9 @@ void CoDi_global::updateFullGradient(double* vec, size_t size) {
 
 	Tape& tape = CoDiReal::getTape();
 	for(size_t i = 0; i < input_indices.size(); i += 1) {
-		vec[i] += tape.getGradient(input_indices[i]);
+		if(tape.isIdentifierActive(input_indices[i])) {
+			vec[i] += tape.getGradient(input_indices[i]);
+		}
 	}
 }
 
@@ -119,7 +125,11 @@ void CoDi_global::setGradient(int index, double const& seed) {
 	if (output_indices.size() <= index){
 		_error_("index value for output is outside bounds of stored output indices. index: " << index << " output_size:" << output_indices.size());
 	}
-	CoDiReal::getTape().gradient(output_indices[index]) += seed;
+
+	Tape& tape = CoDiReal::getTape();
+	if(tape.isIdentifierActive(output_indices[index])) {
+		tape.gradient(output_indices[index]) += seed;
+	}
 }
 
 
@@ -129,8 +139,10 @@ void CoDi_global::setFullGradient(double const * vec, size_t size) {
 	}
 
 	Tape& tape = CoDiReal::getTape();
-	for(size_t i = 0; i < input_indices.size(); i += 1) {
-		CoDiReal::getTape().gradient(output_indices[i]) += vec[i];
+	for(size_t i = 0; i < output_indices.size(); i += 1) {
+		if(tape.isIdentifierActive(output_indices[i])) {
+			CoDiReal::getTape().gradient(output_indices[i]) += vec[i];
+		}
 	}
 }
 
