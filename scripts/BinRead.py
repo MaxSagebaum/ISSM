@@ -187,5 +187,5 @@ if __name__ == '__main__':  #{{{
     parser.add_argument('-v', '--verbose', help='optional level of output', default=0)
     args = parser.parse_args()
 
-    BinRead(args.infile, args.outfile, args.verbose)
+    BinRead(args.infile, args.outfile, int(args.verbose))
 #}}}
