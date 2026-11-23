@@ -580,9 +580,11 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			return 1;
 		}
 
-		virtual std::vector<double> getGradientSeed(int gradientId) {
-			std::vector<double> seed(1, Real(1.0));
-			return seed;
+		virtual void isOutput(bool& z, bool& y, bool& x, bool& p) {
+			z = false;
+			y = true;
+			x = true;
+			p = false;
 		}
 
 		virtual void initialize() {
@@ -615,8 +617,11 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 
 			state.step();
 		}
-		virtual void evaluateF() { evaluateG(); }
-		virtual void evaluateP() { state.init(fem_model, cl); }
+		virtual void evaluateF() { }
+		virtual void evaluateP() {
+			initialize();
+			state.init(fem_model, cl);
+		}
 
 		Res computeRes(std::vector<Real> const& v1, std::vector<Real> const& v2) {
 			Res local_res = Res::vectorBasedResiduum(v1, v2);
@@ -641,10 +646,9 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 		virtual codi::algorithms::ApplicationHints getHints() {
 			using codi::algorithms::ApplicationHintsFlags;
 
-			return ApplicationHintsFlags::InitializationRequired | ApplicationHintsFlags::PComputationIsAvailable |
-						 ApplicationHintsFlags::PRequiresY | ApplicationHintsFlags::PComputesY |
-						 ApplicationHintsFlags::PStateIsAvailable | ApplicationHintsFlags::TempNewInitialization |
-						 ((codi_global.reverseaccumulation_level == 2) ? ApplicationHintsFlags::TempNewInitialization : ApplicationHintsFlags::InitializationComputesP);
+			return ApplicationHintsFlags::PComputationIsAvailable | ApplicationHintsFlags::PComputationOnlyOnce |
+						 ApplicationHintsFlags::PComputationRequiresY | ApplicationHintsFlags::PComputationComputesY |
+						 ApplicationHintsFlags::PStateIsAvailable | ApplicationHintsFlags::FComputationIsAvailable;
 		}
 
 		virtual int getIteration() { return state.count; }
@@ -766,6 +770,7 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 			std::shared_ptr<CM> cm = std::make_shared<CM>(".", app.get(), app->noFileIo);
 			codi::algorithms::BlackBoxSettings adjoint_settings = {};
 			adjoint_settings.outputPrimalConvergence = false;
+			adjoint_settings.yDerivative = true;
 			std::shared_ptr<codi::algorithms::BlackBox<IssmDouble>> adjoint = std::make_shared<codi::algorithms::BlackBox<IssmDouble>>(adjoint_settings);
 			codi::algorithms::InnerLoopSpecialHandlingSettings settings = {};
 			codi::algorithms::InnerLoopSpecialHandling<IssmDouble> handling(primal, adjoint, app, cm, settings);
