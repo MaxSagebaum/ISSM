@@ -580,11 +580,12 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			return 1;
 		}
 
-		virtual void isOutput(bool& z, bool& y, bool& x, bool& p) {
-			z = false;
-			y = true;
-			x = true;
-			p = false;
+		virtual codi::algorithms::ApplicationOutputs isOutput() {
+			codi::algorithms::ApplicationOutputs out = {};
+			out.x = true;
+			out.y = true;
+
+			return out;
 		}
 
 		virtual void initialize() {
