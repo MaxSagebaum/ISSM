@@ -530,12 +530,22 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 		template<typename Func>
 		void iterateVector(Func&& func, Vector<IssmDouble>* vec) {
 			int local_size;
-			IssmDouble* array;
+
 			vec->GetLocalSize(&local_size);
-			array = vec->GetLocalArray();
+			IssmDouble* array;
+			int* indices;
+
+			vec->GetLocalVector(&array, &indices);
+
 			for(int i = 0; i < local_size; i += 1) {
 				func(array[i]);
 			}
+
+			vec->SetValues(local_size, indices, array, INS_VAL);
+			vec->Assemble();
+
+			xDelete(array);
+			xDelete(indices);
 		}
 };
 
