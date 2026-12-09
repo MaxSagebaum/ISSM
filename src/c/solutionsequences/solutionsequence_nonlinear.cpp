@@ -10,106 +10,12 @@
 
 #include "../classes/Inputs/TriaInput.h"
 
-// #include </home/msagebaum/Kaiserslautern/Programms/issm/ISSM/externalpackages/codipack/codipackextra/include/codi/tools/validation/tapeOutput.hpp>
-
-#include </home/msagebaum/Kaiserslautern/Programms/CoDiPack_issm/include/codi/tools/algorithms/base/noOpApplicationIO.hpp>
-#include </home/msagebaum/Kaiserslautern/Programms/CoDiPack_issm/include/codi/tools/algorithms/fileIO/noOpFileIO.hpp>
-#include </home/msagebaum/Kaiserslautern/Programms/CoDiPack_issm/include/codi/tools/algorithms/stateValidation.hpp>
-#include </home/msagebaum/Kaiserslautern/Programms/CoDiPack_issm/include/codi/tools/algorithms/innerLoopSpecialHandling.h>
-//#include </home/msagebaum/Kaiserslautern/Programms/issm/ISSM/externalpackages/codipack/include/codi/tools/algorithms/base/noOpApplicationIOInterface.hpp>
-
-// #include </home/msagebaum/Kaiserslautern/Programms/ad_debugger/build_temp/install/include/ad_writer/json_writer.h>
-// #include </home/msagebaum/Kaiserslautern/Programms/ad_debugger/build_temp/install/include/ad_writer/codi_tape_writer.hpp>
-
 using Tape = typename IssmDouble::Tape;
 using Real = typename IssmDouble::Real;
 using Position = typename Tape::Position;
 using Identifier = typename IssmDouble::Identifier;
 using VectorAccess = codi::VectorAccessInterface<Real, Identifier>;
 using ExtFunc = codi::ExternalFunction<Tape>;
-
-// struct ADData_RevAcc;
-
-// struct ReverseActionData {
-// 		ad_writer::JsonWriter* writer = nullptr;
-// 		ad_writer::CoDiTapeWriter<IssmDouble>* item = nullptr;
-
-// 		using ES = codi::EventSystem<Tape>;
-// 		using Handle = ES::Handle;
-
-// 		int level = 0;
-
-// 		Handle start_rec_handle = {};
-// 		Handle stop_rec_handle = {};
-// 		Handle eval_handle = {};
-
-// 		static void actionStart(Tape* tape, void* d, VectorAccess* va) {
-// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
-
-// 			std::cout << "action start" << std::endl;
-// 			if(1 == self->level) {
-// 				self->item->stopTapeReverseEvaluationRecording();
-// 				self->writer->finalize();
-// 			} else if(2 == self->level) {
-// 				ES::deregisterListener(self->eval_handle);
-// 				ES::deregisterListener(self->start_rec_handle);
-// 				ES::deregisterListener(self->stop_rec_handle);
-// 			}
-// 		}
-
-// 		static void actionEnd(Tape* tape, void* d, VectorAccess* va) {
-// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
-
-// 			std::cout << "action end" << std::endl;
-// 			if(1 == self->level) {
-// 				self->item->startTapeReverseEvaluationRecording();
-// 			} else if(2 == self->level) {
-// 				self->start_rec_handle = ES::registerTapeStartRecordingListener(actionStartRecording, self);
-// 				self->stop_rec_handle = ES::registerTapeStopRecordingListener(actionStopRecording, self);
-// 				self->eval_handle = ES::registerTapeEvaluateListener(actionEvaluation, self);
-// 			}
-// 		}
-
-// 		static void actionDelete(Tape* tape, void* d) {
-// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
-
-// 			delete self->writer;
-// 			delete self;
-// 		}
-
-// 		static void actionNoDelete(Tape* tape, void* d) {
-// 		}
-
-// 		static void actionStartRecording(Tape& tape, void* d) {
-// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
-
-// 			std::cout << "action start recording" << std::endl;
-// 			self->item->startTapeRecording();
-// 		}
-
-// 		static void actionStopRecording(Tape& tape, void* d) {
-// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
-
-// 			std::cout << "action stop recording" << std::endl;
-// 			self->item->stopTapeRecording();
-// 		}
-
-// 		static void actionEvaluation(Tape&, Position const&, Position const&,
-// 																 VectorAccess*, codi::EventHints::EvaluationKind,
-// 																 codi::EventHints::Endpoint p, void* d) {
-
-// 			ReverseActionData* self = static_cast<ReverseActionData*>(d);
-
-// 			if(codi::EventHints::Endpoint::Begin == p) {
-// 				std::cout << "action evluation start" << std::endl;
-// 				self->item->startTapeReverseEvaluationRecording();
-// 			} else if(codi::EventHints::Endpoint::End == p) {
-// 				std::cout << "action evluation end" << std::endl;
-// 				self->item->stopTapeReverseEvaluationRecording();
-// 				self->writer->finalize();
-// 			}
-// 		}
-// };
 
 /** \copydoc codi::Namespace */
 namespace codi {
@@ -382,39 +288,6 @@ struct solutionsequence_nonlinear_app;
 
 int global_checkpoint_counter = 0;
 
-struct IssmCheckpoint : public codi::algorithms::DefaultCheckpoint<double> {
-	public:
-
-		using Base = codi::algorithms::DefaultCheckpoint<double>;
-		using PassiveReal = double;  ///< Underlying computational type.
-
-		int check_id = 0;
-
-						/// Constructor.
-		IssmCheckpoint(int iteration) : Base(iteration) {}
-
-						/// \copydoc CheckpointHandle.
-		int getIteration() const {
-			return iteration;
-		}
-
-		template<typename App>
-		void fillData(App& app) {
-			solutionsequence_nonlinear_app& app_casts = dynamic_cast<solutionsequence_nonlinear_app&>(app);
-
-			global_checkpoint_counter += 1;
-			check_id = global_checkpoint_counter;
-			app_casts.fem_model->CheckPointAD(check_id);
-		}
-
-		template<typename App>
-		void restoreData(App& app) {
-			solutionsequence_nonlinear_app& app_casts = dynamic_cast<solutionsequence_nonlinear_app&>(app);
-
-			app_casts.fem_model->CheckPointAD(check_id);
-		}
-};
-
 struct TestCheckpoint : public codi::algorithms::StateVectorCheckpoint<double> {
 	public:
 
@@ -567,14 +440,12 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 		virtual void iterateX(IterFunc&& func) { iterateEnumVec(func, enumsX, 0); }
 		virtual void iterateP(IterFunc&& func) { iterateEnumVec(func, enumsP, 0); }
 		virtual void iterateZ(IterFunc&& func) { iterateEnumVec(func, enumsZ, 0); }
-		//virtual void iterateO(IterFunc&& func) { iterateEnumVec(func, enumsO, 0); }
 
 		// TODO: Optimize
 		virtual size_t getSizeY() { return iterateEnumVec([](Type&, int){}, enumsY, 0); }
 		virtual size_t getSizeX() { return iterateEnumVec([](Type&, int){}, enumsX, 0); }
 		virtual size_t getSizeP() { return iterateEnumVec([](Type&, int){}, enumsP, 0); }
 		virtual size_t getSizeZ() { return iterateEnumVec([](Type&, int){}, enumsZ, 0);  }
-		//virtual size_t getSizeO() { return iterateEnumVec([](Type&, int){}, enumsO, 0);  }
 
 		virtual int getNumberOfGradientSeeds() {
 			return 1;
@@ -597,17 +468,6 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 			if(cur_configuration_enum != configuration_enum || cur_analysis_enum != analysis_enum) {
 				fem_model->SetCurrentConfiguration(configuration_enum, analysis_enum);
 			}
-
-			// if(nullptr != Base::initFunc) {
-			// 	auto func = [this] (IssmDouble& value, size_t pos) {
-			// 		(void) pos;
-			// 		Base::initFunc(value);
-			// 	};
-			// 	iterateX(func);
-			// 	iterateY(func);
-			// }
-
-
 		}
 		virtual void evaluateG() {
 			// Disable uf. It is used for non active computation.
@@ -680,12 +540,25 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 };
 
 int call_count = 0;
+void debugOutput(codi::algorithms::ApplicationInterface<IssmDouble>* app, std::string const& prefix) {
+
+	std::vector<int> ids = {};
+	auto gatherIds = [&ids] (IssmDouble& value, int pos) {
+		ids[pos] = value.getIdentifier();
+	};
+
+	ids.resize(app->getSizeY());
+	app->iterateY(gatherIds);
+	codi::ReverseFileOutput<IssmDouble>::addReverseOutput(ids, "", codi::StringUtil::format("y_%s_%03d.dat", prefix.c_str(), call_count),false);
+	ids.resize(app->getSizeX());
+	app->iterateX(gatherIds);
+	codi::ReverseFileOutput<IssmDouble>::addReverseOutput(ids, "", codi::StringUtil::format("x_%s_%03d.dat", prefix.c_str(), call_count),false);
+}
+
 void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
+	bool const debug = false;
+
 	Tape& tape = IssmDouble::getTape();
-#ifndef CODIPACK_TAG
-	std::ofstream out("nonlinear.tapes", std::ofstream::app);
-	Identifier start = tape.getIndexManager().getIndex(tape.getIndexManager().getLargestCreatedIndex());
-#endif
 
 	int rev_acc_level = codi_global.reverseaccumulation_level;
 
@@ -700,18 +573,9 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 		app->prepare();
 		app->state.force_zero = true;
 
-		std::vector<int> ids = {};
-		auto gatherIds = [&ids] (IssmDouble& value, int pos) {
-			ids[pos] = value.getIdentifier();
-		};
-
-		ids.resize(app->getSizeY());
-		app->iterateY(gatherIds);
-		codi::ReverseFileOutput<IssmDouble>::addReverseOutput(ids, "", codi::StringUtil::format("y_before_%03d.dat", call_count),false);
-		//codi::ReverseReset<IssmDouble>::addReverseOutput(ids, "", "blubl",false);
-		ids.resize(app->getSizeX());
-		app->iterateX(gatherIds);
-		codi::ReverseFileOutput<IssmDouble>::addReverseOutput(ids, "", codi::StringUtil::format("x_before_%03d.dat", call_count),false);
+		if(debug) {
+			debugOutput(app.get(), "before");
+		}
 
 #ifdef CODIPACK_TAG
 		int outer_tag = IssmDouble::getTape().getCurTag();
@@ -741,7 +605,7 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 		app->iterateY(setTag);
 		app->iterateP(setTag);
 		app->iterateZ(setTag);
-		#else
+#else
 
 		codi::algorithms::PrimalEvaluationSettings primal_settings = {};
 		primal_settings.writePrimalResiduum = false;
@@ -749,25 +613,10 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 		primal_settings.writeZOutputs = false;
 		std::shared_ptr<codi::algorithms::PrimalEvaluation<IssmDouble>> primal = std::make_shared<codi::algorithms::PrimalEvaluation<IssmDouble>>(primal_settings);
 
-		// ReverseActionData* data = new ReverseActionData();
-		// data->writer = new ad_writer::JsonWriter(codi::StringUtil::format("tape_output_%03d", call_count));
-		// ad_writer::TapeItemWriterOptions options = {};
-		// ad_writer::TapeItemWriter::createStreams(data->writer, options);
-		// data->item = new ad_writer::CoDiTapeWriter<IssmDouble>(data->writer, options);
-		// data->level = rev_acc_level;
-
-		// Tape& tape = IssmDouble::getTape();
-
-		// tape.pushExternalFunction(ExtFunc::create(ReverseActionData::actionStart, data, ReverseActionData::actionDelete));
-
-		// std::cout << "Special handling entry: " << call_count << std::endl;
 		if(1 == rev_acc_level) {
-			// data->item->startTapeRecording();
 			primal->run(*app.get());
-			// data->item->stopTapeRecording();
 		} else if(2 == rev_acc_level){
 			using CM = codi::algorithms::StateControlBasedCheckpointManager<IssmDouble>;
-			//using CM = codi::algorithms::DefaultCheckpointManager<IssmDouble, IssmCheckpoint>;
 			std::shared_ptr<CM> cm = std::make_shared<CM>(".", app.get(), app->noFileIo);
 			codi::algorithms::BlackBoxSettings adjoint_settings = {};
 			adjoint_settings.outputPrimalConvergence = false;
@@ -779,7 +628,6 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 			handling.run(*app.get());
 		} else if(3 == rev_acc_level){
 			using CM = codi::algorithms::StateControlBasedCheckpointManager<IssmDouble>;
-			//using CM = codi::algorithms::DefaultCheckpointManager<IssmDouble, IssmCheckpoint>;
 			std::shared_ptr<CM> cm = std::make_shared<CM>(".", app.get(), app->noFileIo);
 			codi::algorithms::BlackBoxWithCheckpointsSettings adjoint_settings = {};
 			adjoint_settings.checkPrimalConvergence = true;
@@ -792,7 +640,6 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 			handling.run(*app.get());
 		} else if(4 == rev_acc_level){
 			using CM = codi::algorithms::StateControlBasedCheckpointManager<IssmDouble>;
-			//using CM = codi::algorithms::DefaultCheckpointManager<IssmDouble, IssmCheckpoint>;
 			std::shared_ptr<CM> cm = std::make_shared<CM>(".", app.get(), app->noFileIo);
 			codi::algorithms::ReverseAccumulationSettings adjoint_settings = {};
 			adjoint_settings.outputConvergence = false;
@@ -819,26 +666,12 @@ void solutionsequence_nonlinear(FemModel* femmodel,bool conserve_loads){
 			cpt.run(*app.get());
 		}
 
-		// tape.pushExternalFunction(ExtFunc::create(ReverseActionData::actionEnd, data, ReverseActionData::actionNoDelete));
-
-
-		// std::cout << "Special handling exit." << std::endl;
-
-		ids.resize(app->getSizeY());
-		app->iterateY(gatherIds);
-		codi::ReverseFileOutput<IssmDouble>::addReverseOutput(ids, "", codi::StringUtil::format("y_after_%03d.dat", call_count),false);
-		ids.resize(app->getSizeX());
-		app->iterateX(gatherIds);
-		codi::ReverseFileOutput<IssmDouble>::addReverseOutput(ids, "", codi::StringUtil::format("x_after_%03d.dat", call_count),false);
+		if(debug) {
+			debugOutput(app.get(), "after");
+			call_count += 1;
+		}
 
 #endif
 		app->state.finalize();
 	}
-
-#ifndef CODIPACK_TAG
-	Identifier end = tape.getIndexManager().getIndex(tape.getIndexManager().getLargestCreatedIndex());
-	out << "Call: " << call_count << " " << (end - start) << std::endl;
-#endif
-
-	call_count += 1;
 }
