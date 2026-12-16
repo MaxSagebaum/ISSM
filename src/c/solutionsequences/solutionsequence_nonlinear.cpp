@@ -527,25 +527,62 @@ struct solutionsequence_nonlinear_app : public codi::algorithms::ApplicationInte
 
 	private:
 
+
+
 		template<typename Func>
-		void iterateVector(Func&& func, Vector<IssmDouble>* vec) {
+		void iterateVectorIssm(Func&& func, Vector<IssmDouble>* vec) {
 			int local_size;
-
-			vec->GetLocalSize(&local_size);
 			IssmDouble* array;
-			int* indices;
-
-			vec->GetLocalVector(&array, &indices);
-
+			vec->GetLocalSize(&local_size);
+			array = vec->GetLocalArray();
 			for(int i = 0; i < local_size; i += 1) {
 				func(array[i]);
 			}
+		}
 
-			vec->SetValues(local_size, indices, array, INS_VAL);
-			vec->Assemble();
+#ifdef _HAVE_PETSC_
+		template<typename Func>
+		void iterateVectorPetsc(Func&& func, Vector<IssmDouble>* vec) {
+			using Real = typename IssmDouble::Real;
+			using TapeData = typename IssmDouble::TapeData;
+			adjoint_petsc::WrapperArray wrapper;
 
-			xDelete(array);
-			xDelete(indices);
+			VecGetArray(vec->pvector->vector, &wrapper);
+
+			int local_size;
+			vec->GetLocalSize(&local_size);
+			for(int i = 0; i < local_size; i += 1) {
+				adjoint_petsc::Wrapper w = wrapper[i];
+				IssmDouble temp = {};
+
+				// Very hacky but currently not possible in other ways.
+				temp.value() = w.value();
+				temp.getTapeData() = w.getTapeData();
+				func(temp);
+				w.value() = temp.value();
+				w.getTapeData() = temp.getTapeData();
+
+				// Reset is important. Otherwise a copy of tape data would already be deleted.
+				temp.value() = Real();
+				temp.getTapeData() = TapeData();
+			}
+
+			VecRestoreArray(vec->pvector->vector, &wrapper);
+		}
+#endif
+
+		template<typename Func>
+		void iterateVector(Func&& func, Vector<IssmDouble>* vec) {
+
+#ifdef _HAVE_PETSC_
+			if(vec->type!=PetscVecType) {
+#endif
+				iterateVectorIssm(std::forward<Func>(func), vec);
+#ifdef _HAVE_PETSC_
+			} else {
+				iterateVectorPetsc(std::forward<Func>(func), vec);
+			}
+#endif
 		}
 };
 
